@@ -24,9 +24,9 @@ meant to match what's deployed on his PC.** Work happens on branches.
 ## Must-pass checks before reporting any change
 
 1. **Match engine replay is unchanged** (unless the change is meant to touch the engine):
-   `python dev/replay.py . 1 60` must end with `hash b6677a1c6ad792c312d9a0ed3ac1c430` (since 27 Nov night: kick-offs a
-   short pass back; a change meant to alter play changes it - then update this line). With the old checklist
-   (`FM_DECIDE=old python dev/replay.py . 1 60`) it's `030addf4f71c7d0b7de0fe91ac8957e1`.
+   `python dev/replay.py . 1 60` must end with `hash aa940f2d72f1391f72079e6b2b5d0468` (since 28 Nov night: first-time
+   balls only go where he's facing; a change meant to alter play changes it - then update this line). With the old
+   checklist (`FM_DECIDE=old python dev/replay.py . 1 60`) it's `965663a0f6d008386484eed2a3caa75f`.
 2. **Every screen still draws**: `python dev/all_screens.py` (with `FM_GAME` = the game folder). The screens
    `arrange`, `bid`, `choose`, `loan` and `talks` "fail" there because they need setting up first - that's
    expected; anything else failing is a bug.

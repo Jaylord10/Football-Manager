@@ -36,7 +36,12 @@ def apply_first_touch(receiver, ball, opponents, teammates, current_time, mechan
             outlet = context.get('planned_target')
             # He planned it as the ball came (wants_first_time): he plays it unless the pass has been shut off
             # in the meantime - then he takes a touch instead
-            if outlet and not opponent_will_intercept(receiver.pos, outlet.pos, opponents, PASS_SPEED):
+            # (...and it's still in front of him as he plays it - he's turned to face the ball as it came, and a
+            #  ball behind his back can't be played first time: 28 Nov)
+            if outlet and not _in_front(receiver, outlet):
+                outlet = find_first_time_outlet(receiver, teammates, opponents, context, fallback=False)
+            if outlet and _in_front(receiver, outlet) and \
+                    not opponent_will_intercept(receiver.pos, outlet.pos, opponents, PASS_SPEED):
                 execute_first_time_pass(receiver, outlet, ball, current_time, mechanics, opponents)
                 return True
             touch_intent, touch_direction = choose_first_touch_intent(receiver, context, opponents)
@@ -276,6 +281,22 @@ def identify_exit_lanes(receiver, opponents, teammates):
 # FIRST-TIME PASS
 # =============================================================================
 
+FT_ARC = 110.0   # deg either side of the way his body faces: a first-time ball can go this far round (the inside of
+                 # the foot across his body) - not behind his back.  (28 Nov, Jay: "so many passes backwards... the
+                 # animated player is the wrong way to the match engine": 38% of first-time balls went more than
+                 # 120 deg from the way he faced - played behind his back, which the 3D drew as a kick forwards.
+                 # Passes from his feet were already turned for - core/kick_angle.py.)
+
+
+def _in_front(receiver, mate):
+    import math
+    to = mate.pos - receiver.pos
+    f = receiver.facing
+    if to.length_squared() == 0 or f.length_squared() == 0:
+        return True
+    return f.normalize().dot(to.normalize()) >= math.cos(math.radians(FT_ARC))
+
+
 def find_first_time_outlet(receiver, teammates, opponents, context, fallback=True):
     """Finds the best outlet for a first-time pass.  fallback: with nobody open, the nearest centre-back / keeper
     (under pressure - get it away); a free man with nobody open just takes a touch instead."""
@@ -303,7 +324,10 @@ def find_first_time_outlet(receiver, teammates, opponents, context, fallback=Tru
         
         if nearest_def_to_mate < 3.0 * M_TO_PX:
             continue
-        
+
+        if not _in_front(receiver, mate):
+            continue                                    # (28 Nov: not behind his back - see FT_ARC)
+
         score = 50.0
         score += (30.0 - mate_dist / M_TO_PX)
         score += (nearest_def_to_mate / M_TO_PX) * 2.0
@@ -320,7 +344,7 @@ def find_first_time_outlet(receiver, teammates, opponents, context, fallback=Tru
             best_outlet = mate
     
     if not best_outlet and fallback:
-        gk_or_cbs = [p for p in teammates if p.role in ["GK", "LCB", "RCB"]]
+        gk_or_cbs = [p for p in teammates if p.role in ["GK", "LCB", "RCB"] and _in_front(receiver, p)]
         if gk_or_cbs:
             best_outlet = min(gk_or_cbs, key=lambda p: distance(receiver.pos, p.pos))
     

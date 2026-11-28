@@ -2879,9 +2879,10 @@ def find_events(F, keepers=(0, 11), ev=None, lo=0):
                 if near[0] < 2.0:
                     z = F[k]["b"][2] / 10.0
                     v_ = sp(F[k]["b"], F[min(len(F) - 1, k + 3)]["b"]) / 3.0
-                    # (a first-time ball knocked square: the sideways pass too - 27 Nov)
-                    ev.add(near[1], k, _head_kind(F, k, near[1], ev) if z > 1.3 else
-                           "sidepass" if _kick_kind(F, k, near[1], v_) == "sidepass" else "kick")
+                    # (a first-time ball: the kick that fits where it went - square: the side-foot pass across him,
+                    #  behind him: a flick or a back-heel - 27-28 Nov, Jay: "the animated player is the wrong way":
+                    #  first-time balls were all drawn as a kick straight ahead, wherever the ball went)
+                    ev.add(near[1], k, _head_kind(F, k, near[1], ev) if z > 1.3 else _kick_kind(F, k, near[1], v_))
     for k in range(max(2, lo), len(F) - 1):                                  # a dink looping over a keeper: he
         if F[k]["o"] >= 0 or "r" in F[k]:                                    #  stretches up for it
             continue
