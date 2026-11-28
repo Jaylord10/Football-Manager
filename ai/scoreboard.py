@@ -108,7 +108,8 @@ CLEAR_FROM = 36.0          # m from our goal: clearing is an option nearer than 
 CLEAR_PRESSED = 6.0        # ...with a man within this
 CLEAR_OURS = 0.25          # share of clearances we end up with
 PASS_MIN, PASS_MAX = 4.0, 60.0
-RECV_WIDE = 22.0           # m from the middle: a man this wide takes a ball side-on (hardly any turn)
+RECV_WIDE = 22.0           # m from the middle: a man this wide takes a ball side-on (hardly any turn)...
+RECV_SIDE_ON = ("LM", "RM", "LW", "RW", "LB", "RB", "LWB", "RWB")   # ...and so do the wide men wherever they are
 RECV_TURN = 0.4            # s: a man receiving with his back to their goal (facing the pass) needs this long to turn
                            # with it before he can play forward - less the more side-on he is (core/kick_angle.py:
                            # about 0.4 s for a standing about-turn with the ball, plus settling it)
@@ -524,8 +525,9 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
         #  defender on him")
         back = max(0.0, math.degrees(math.acos(_clamp((ca - ma) / max(L, 1e-6), -1.0, 1.0))) - 90.0) / 90.0
         #  (1: played straight up to him - his back to their goal; 0: square or back - he's facing forward already)
-        if abs(ml) > RECV_WIDE:
-            back *= 0.3                                  # (out wide he takes it side-on, the line behind him)
+        if back > 0.0 and (abs(ml) > RECV_WIDE or getattr(m, "slot", m.role) in RECV_SIDE_ON):
+            back *= 0.3          # (side-on: out wide, or a wide man - 28 Nov, Jay: "the LM has plenty of space and
+                                 #  will be side-on"; a striker in the middle has his back to goal)
         v_ok = space_value(ma, ml, opps, pass_time(L) + RECV_TURN * back)
         f = 0.6 + 0.35 * _clamp((L - LONG_FAIL[0]) / (LONG_FAIL[1] - LONG_FAIL[0]), 0.0, 1.0)
         fa, fl = ca + f * (ma - ca), cl + f * (ml - cl)
