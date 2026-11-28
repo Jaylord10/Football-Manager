@@ -873,3 +873,51 @@ def _name(t):
     if isinstance(t, tuple):
         return str(t[0])
     return str(t)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# First-time balls (28 Nov, Jay: "so many stupid one-touch passes when there's literally no pressure... one-touch
+# passes are usually shorter as they're hard to direct... if he hasn't looked he can't pass behind him").
+# gameplay/ball_control.py decides WHETHER (only when pressed); this picks WHERE - valued the same way as any pass.
+# ---------------------------------------------------------------------------------------------------------------
+FT_LEN = (15.0, 22.0)      # m: the longest first-time ball - most players / a top passer (Passing + Vision 18+);
+                           # real one-touch passes: middle 11.6 m, 3 in 4 under 17 m, 9 in 10 under 22 m (Metrica's
+                           # two tracked pro matches, dev/onball_real.py data: 332 first-time passes)
+FT_TOP = (14.0, 18.0)      # (Passing + Vision) / 2: from 14 the longest grows, to the full FT_LEN[1] at 18
+FT_ERROR = 0.9             # x a first-time ball's chance of coming off (hard to direct)
+FT_MIN_VALUE = 0.0         # a first-time ball worth less than this: he takes a touch instead
+
+
+def first_time_pick(receiver, teammates, opponents, only=None):
+    """The best short first-time ball for a man under pressure who knows what's around him (or, only=[the passer]:
+    laying it back to the man who gave it him).  In front of him or across his body only.  None: take a touch."""
+    from ai.team_shape import to_frame
+    import ai.spot_value as spot_value
+    from gameplay.ball_control import _in_front
+    tid = receiver.team
+    ca, cl = to_frame(tid, receiver.pos)
+    opps = [to_frame(tid, o.pos) for o in opponents if getattr(o, "is_active", True) and o.role != "GK"]
+    passing = _stat(receiver, "Passing")
+    top = _clamp((0.5 * (passing + _stat(receiver, "Vision", 10)) - FT_TOP[0]) / (FT_TOP[1] - FT_TOP[0]), 0.0, 1.0)
+    max_len = FT_LEN[0] + (FT_LEN[1] - FT_LEN[0]) * top
+    best = None
+    for m in (only if only is not None else teammates):
+        if m is receiver or m.role == "GK" or not getattr(m, "is_active", True) or not _in_front(receiver, m):
+            continue
+        ma, ml = to_frame(tid, m.pos)
+        L = math.hypot(ma - ca, ml - cl)
+        if L < PASS_MIN or L > max_len:
+            continue
+        lane, t = spot_value.lane_and_time(ma, ml, ca, cl, opps, L)
+        per = PASS_SKILL[0] + PASS_SKILL[1] * max(0.0, L - PASS_SKILL[2])
+        p = _clamp((pass_odds(L, lane, t, True) + per * (passing - 10)) * FT_ERROR, 0.03, 0.97)
+        if lane < LOFTED_PASS[2]:
+            continue                                    # (no chipping a man first time)
+        v_ok = space_value(ma, ml, opps, pass_time(L))
+        fa, fl = ca + 0.6 * (ma - ca), cl + 0.6 * (ml - cl)
+        if p < HOPEFUL:
+            v_ok *= (p / HOPEFUL) ** 2
+        v = p * v_ok - LOSS_WEIGHT * (1 - p) * xt_them(fa, fl)
+        if best is None or v > best[0]:
+            best = (v, m)
+    return best[1] if best is not None and best[0] > FT_MIN_VALUE else None

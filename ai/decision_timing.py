@@ -49,7 +49,10 @@ SETUP_PASS     = (0.35, 0.15)  # s to set a pass (worst, best Passing)...
 SETUP_LONG     = 0.10          # ...+ this for a long ball (over LONG_PASS m)
 LONG_PASS      = 30.0
 SETUP_SHOT     = (0.40, 0.20)  # s to set a shot (worst, best Finishing / Composure)
-PICTURE        = (0.20, 0.75)  # chance he already knows his options when it arrives (worst, best reader)
+PICTURE        = (0.60, 0.90)  # chance he already knows his options when it arrives (worst, best reader) - 28 Nov,
+                               # Jay: "players should know what's there most of the time" (was 0.20-0.75); Premier
+                               # League players check over their shoulder several times before most receptions,
+                               # the best the most (Jordet et al. 2013)
 HURRY_DIST     = 3.0           # m: an opponent this close (or arriving within the set-up) = he rushes it...
 HURRY_SETUP    = 0.4           # ...setting it in this share of the time...
 HURRY_ERROR    = 1.4           # ...and it's this much less accurate (gameplay/passing.py)

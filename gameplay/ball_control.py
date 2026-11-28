@@ -39,7 +39,8 @@ def apply_first_touch(receiver, ball, opponents, teammates, current_time, mechan
             # (...and it's still in front of him as he plays it - he's turned to face the ball as it came, and a
             #  ball behind his back can't be played first time: 28 Nov)
             if outlet and not _in_front(receiver, outlet):
-                outlet = find_first_time_outlet(receiver, teammates, opponents, context, fallback=False)
+                outlet = None if context.get('ft_mode') == "layback" else \
+                    find_first_time_outlet(receiver, teammates, opponents, context, mode="pressed", ball=ball)
             if outlet and _in_front(receiver, outlet) and \
                     not opponent_will_intercept(receiver.pos, outlet.pos, opponents, PASS_SPEED):
                 execute_first_time_pass(receiver, outlet, ball, current_time, mechanics, opponents)
@@ -60,7 +61,7 @@ def apply_first_touch(receiver, ball, opponents, teammates, current_time, mechan
     # Quick first-time check
     import ai.decision_timing as timing
     if context['pressure_urgency'] in ["Immediate", "Crowded"] and timing.has_picture(receiver, ball):
-        outlet = find_first_time_outlet(receiver, teammates, opponents, context)
+        outlet = find_first_time_outlet(receiver, teammates, opponents, context, mode="pressed", ball=ball)
         if outlet:
             execute_first_time_pass(receiver, outlet, ball, current_time, mechanics, opponents)
             return True
@@ -79,9 +80,8 @@ def apply_first_touch(receiver, ball, opponents, teammates, current_time, mechan
 # on) - and 41% of passes back.  Ours were first time only with a man right on him (1.5 m) or three around him.
 FT_PRESS_M      = 3.0     # m: a man this close as it arrives = he's pressed...
 FT_CLOSING_TIME = 0.4     # ...or one who'll be that close within this many seconds
-FT_PRESSED_BLIND = 0.5    # pressed but hadn't looked around first: chance he still plays it first time (back where
-                          #  it came from, or to the man he knows is there)
-FT_FREE         = 0.35    # free, and he'd looked around: chance he moves it on first time when a simple pass is on
+FT_LAYBACK      = 0.3     # pressed but hadn't looked around first: chance he lays it back first time to the man who
+                          #  gave it him (the one man he knows is there) - otherwise he takes a touch (Jay, 28 Nov)
 
 
 def wants_first_time(receiver, ball, context):
@@ -97,9 +97,14 @@ def wants_first_time(receiver, ball, context):
         if d > 0:
             closing = opp.vel.dot(rel / d)
             pressed = closing > 0 and (d - FT_PRESS_M * M_TO_PX) / closing < FT_CLOSING_TIME
-    if pressed:
-        return "pressed" if (picture or random.random() < FT_PRESSED_BLIND) else None
-    return "free" if (picture and random.random() < FT_FREE) else None
+    # (28 Nov, Jay) Free: never - he takes a touch and decides ("so many stupid one-touch passes when there's no
+    # pressure").  Pressed and he'd looked: a short ball to a man he knows is free, if there's a good one.  Pressed
+    # and he hadn't: mostly a touch (and he deals with the challenge), sometimes back to the man who gave it him.
+    if not pressed:
+        return None
+    if picture:
+        return "pressed"
+    return "layback" if random.random() < FT_LAYBACK else None
 
 
 # =============================================================================
@@ -297,7 +302,20 @@ def _in_front(receiver, mate):
     return f.normalize().dot(to.normalize()) >= math.cos(math.radians(FT_ARC))
 
 
-def find_first_time_outlet(receiver, teammates, opponents, context, fallback=True):
+def find_first_time_outlet(receiver, teammates, opponents, context, fallback=True, mode="pressed", ball=None):
+    """(28 Nov) The first-time ball: ai/scoreboard.py first_time_pick - short, in front of him, valued like any
+    pass; mode "layback": only back to the man who gave it him.  None: he takes a touch."""
+    import ai.scoreboard as scoreboard
+    only = None
+    if mode == "layback":
+        giver = getattr(ball, "last_toucher", None) if ball is not None else None
+        if giver is None or giver.team != receiver.team or giver is receiver:
+            return None
+        only = [giver]
+    return scoreboard.first_time_pick(receiver, teammates, opponents, only=only)
+
+
+def _old_find_first_time_outlet(receiver, teammates, opponents, context, fallback=True):
     """Finds the best outlet for a first-time pass.  fallback: with nobody open, the nearest centre-back / keeper
     (under pressure - get it away); a free man with nobody open just takes a touch instead."""
     

@@ -217,13 +217,14 @@ class GameMechanics:
                                 ft = wants_first_time(player, ball, context)
                                 if ft:
                                     outlet = find_first_time_outlet(player, teammates, opponents, context,
-                                                                    fallback=(ft == "pressed"))
+                                                                    mode=ft, ball=ball)
                                 else:
                                     outlet = None
                                 if outlet:
                                     context['planned_action'] = 'first_time_pass'
                                     context['planned_target'] = outlet
-                                    context['ft_free'] = (ft == "free")
+                                    context['ft_mode'] = ft
+                                    context['ft_free'] = False
                                 else:
                                     touch_intent, touch_direction = choose_first_touch_intent(player, context, opponents)
                                     context['planned_action'] = touch_intent
