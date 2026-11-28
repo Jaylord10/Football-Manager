@@ -108,6 +108,10 @@ CLEAR_FROM = 36.0          # m from our goal: clearing is an option nearer than 
 CLEAR_PRESSED = 6.0        # ...with a man within this
 CLEAR_OURS = 0.25          # share of clearances we end up with
 PASS_MIN, PASS_MAX = 4.0, 60.0
+RECV_WIDE = 22.0           # m from the middle: a man this wide takes a ball side-on (hardly any turn)
+RECV_TURN = 0.4            # s: a man receiving with his back to their goal (facing the pass) needs this long to turn
+                           # with it before he can play forward - less the more side-on he is (core/kick_angle.py:
+                           # about 0.4 s for a standing about-turn with the ball, plus settling it)
 PASS_SKILL = (0.012, 0.001, 15.0)   # how much each point of Passing adds to a pass's odds: 0.012 for a short one, plus
                                      # 0.001 per m beyond 15 m (a 45 m diagonal: 0.042 a point) - a great passer (Van Dijk)
                                      # hits balls an average one shouldn't try (27 Nov, Jay; 0.001 from the evening, when the
@@ -515,7 +519,14 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
         p = _clamp(pass_odds(L, lane, t, pressed) + per * (passing - 10), 0.03, 0.97)
         if lane < LOFTED_PASS[2]:
             p = _clamp(p * (LOFTED_PASS[0] + LOFTED_PASS[1] * (passing - 10)), 0.03, 0.97)
-        v_ok = space_value(ma, ml, opps, pass_time(L))
+        # (he takes it facing the ball - to play on forward he has to turn first, and a man near him gets to him
+        #  meanwhile: 28 Nov, Jay - "he'd be facing the passer so would need to turn, at which point he'd have a
+        #  defender on him")
+        back = max(0.0, math.degrees(math.acos(_clamp((ca - ma) / max(L, 1e-6), -1.0, 1.0))) - 90.0) / 90.0
+        #  (1: played straight up to him - his back to their goal; 0: square or back - he's facing forward already)
+        if abs(ml) > RECV_WIDE:
+            back *= 0.3                                  # (out wide he takes it side-on, the line behind him)
+        v_ok = space_value(ma, ml, opps, pass_time(L) + RECV_TURN * back)
         f = 0.6 + 0.35 * _clamp((L - LONG_FAIL[0]) / (LONG_FAIL[1] - LONG_FAIL[0]), 0.0, 1.0)
         fa, fl = ca + f * (ma - ca), cl + f * (ml - cl)
         cost = PASS_COST if ma - ca < 5.0 else 0.0
