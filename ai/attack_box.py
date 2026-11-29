@@ -45,6 +45,8 @@ ORDER = {                      # which spots each kind of player prefers, best f
     "mid":     ("penalty spot", "edge"),
     "am":      ("penalty spot", "far post", "edge"),
 }
+CENTRAL_A     = 82.0           # m: through the middle, the far-side winger goes for the back post from here
+PRESSED_NEAR  = 3.0            # m: one of theirs this close to our man on the ball = the midfielders hold
 ONSIDE_GAP    = 0.8            # m: wait this far onside
 RUN_FROM      = 4.0            # m from his spot: further than this he runs
 
@@ -76,9 +78,19 @@ def update(run_state, team, opponents, ball):
         return
     from ai.team_shape import to_frame, to_world, _last_line
     a, l = to_frame(owner.team, owner.pos)
-    if a < BALL_A or abs(l) < BALL_WIDE:
+    if a < BALL_A:
         return
+    central = abs(l) < BALL_WIDE
+    if central and a < CENTRAL_A:
+        return
+    # (29 Nov, Jay P15: through the middle, near their box, the far-side winger "should be busting a gut to get in
+    #  at the back post" - only him; the rest carry on as they are)
     side = 1.0 if l > 0 else -1.0
+    # (29 Nov, Jay P10: the man on the ball's under pressure - the midfielders hold in case he loses it)
+    import math
+    near = min((math.hypot(*(to_frame(owner.team, o.pos)[i] - (a, l)[i] for i in (0, 1)))
+                for o in opponents if getattr(o, "is_active", True) and o.role != "GK"), default=99.0)
+    pressed = near < PRESSED_NEAR
     running = {id(r["player"]) for r in (run_state.get("runs") or {}).values() if "player" in r}
     line = _last_line(owner.team, opponents)
     hold = a < line                                  # ball still behind their line: stay onside
@@ -89,6 +101,10 @@ def update(run_state, team, opponents, ball):
             continue
         kind = _kind(p)
         if kind is None or _box_pref(p) < MIN_PREF:
+            continue
+        if central and kind != "wide":
+            continue
+        if pressed and kind == "mid":
             continue
         if kind == "wide":
             pa, pl = to_frame(p.team, p.pos)

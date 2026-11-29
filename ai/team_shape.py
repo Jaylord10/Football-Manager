@@ -621,6 +621,9 @@ BREAK_MAX      = 4        # this many of theirs (or fewer) goal-side of the ball
 BREAK_CHANNEL  = 17.0     # m from the middle: on a break the wide men run the channel outside their centre-backs
 ST_STRAIGHT    = 5.0      # m: a striker heading up to their last line moves across no more than this (P8: "he
                           # doesn't need to run across, he should charge straight forward")
+SECURE_NEAR    = 3.0      # m: one of theirs this close to the man on the ball = we haven't really got it yet
+WAIT_STEP      = 3.0      # m: ...so the men behind the ball go no more than this until we have (P11)
+WIDE_AHEAD     = 10.0     # m: in calm possession the wide men are at least this far ahead of the ball (P12)
 HOLDER         = 0.3      # cm_forward below this = a holding midfielder...
 HOLD_BEHIND    = 10.0     # ...who stays this far behind the ball in their half (P6: "both mids charging in")
 CALM_NEAR      = 10.0     # m: nobody this close to the man on the ball = he's not under any pressure...
@@ -645,9 +648,12 @@ def _role_kind(p):
     return "cm"
 
 
-def _on_the_break(opp, car_a):
-    """A counter: only a handful of theirs (not the keeper) are goal-side of the ball."""
+def _on_the_break(opp, car_a, car_l=None):
+    """A counter: only a handful of theirs (not the keeper) are goal-side of the ball - and we've actually got it
+    (nobody on the man on the ball: 29 Nov, Jay P11 - "the RCM's under pressure, the LB's committed way too early")."""
     if car_a is None:
+        return False
+    if car_l is not None and min((math.hypot(oa - car_a, ol - car_l) for oa, ol in opp), default=99.0) < SECURE_NEAR:
         return False
     return sum(1 for oa, ol in opp if oa > car_a + 1.0 and oa < PITCH_L - 6.0) <= BREAK_MAX
 
@@ -686,9 +692,26 @@ def _lanes(team, out, base, support, tid, ba, bl, cb_a, carrier, car_a, car_l, p
             a, l, why = out[id(p)]
             put(p, a, math.copysign(CM_LANE, l), why)
 
-    brk = carrier is not None and car_a < FINAL_THIRD and _on_the_break(opp, car_a)
+    brk = carrier is not None and car_a < FINAL_THIRD and _on_the_break(opp, car_a, car_l)
+    near_car = min((math.hypot(oa - car_a, ol - car_l) for oa, ol in opp), default=99.0) if car_a is not None else 99.0
+    if carrier is not None and car_a < HALFWAY and near_car < SECURE_NEAR:
+        # He's being closed down in our half: nobody behind the ball sets off until we've actually got it (P11: "the
+        # LCB should hold as the RCM is under pressure; the LB's committed way too early; maybe the LM too")
+        for p in ps:
+            if not free(p) or kind[id(p)] not in ("cb", "fb", "wide"):
+                continue
+            a, l, why = out[id(p)]
+            ca_, cl_ = cur[id(p)]
+            if a > ca_ + WAIT_STEP:
+                a = ca_ + WAIT_STEP
+            if kind[id(p)] in ("cb", "fb"):
+                l = cl_ if abs(l - cl_) > WAIT_STEP else l
+            put(p, a, l, "wait: see if we keep it")
+        hold_ids = {id(p) for p in ps if kind[id(p)] in ("cb", "fb", "wide")}
+    else:
+        hold_ids = set()
     for p in ps:
-        if not free(p):
+        if not free(p) or id(p) in hold_ids:
             continue
         k, sd = kind[id(p)], side[id(p)]
         a, l, why = out[id(p)]
@@ -738,6 +761,17 @@ def _lanes(team, out, base, support, tid, ba, bl, cb_a, carrier, car_a, car_l, p
                 continue
             a, l, why = out[id(p)]
             ca_, cl_ = cur[id(p)]
+            if kind[id(p)] == "wide":
+                # a wide man stays as high as he is - and pushes on (P12: "the LM can push forward; the RM should stay
+                # as high as possible, not run into the RB")
+                a2 = max(a, min(ca_, max_a), min(car_a + WIDE_AHEAD, max_a))
+                if a2 > a + 0.5:
+                    put(p, a2, l, why + " (stay high)")
+                continue
+            if kind[id(p)] == "cm" and ca_ > car_a and a < ca_ - NO_DROP:
+                # (P12: "the LCM should hold, not run into the back line")
+                put(p, ca_, cl_, "hold: he's ahead of it already")
+                continue
             if buildup and kind[id(p)] == "cm" and (a < BUILDUP_CM_MIN or a < ca_ - NO_DROP):
                 # (P5: "the RCM can just hold for a second, then move once he knows what the LB will do")
                 put(p, ca_, cl_, "build-up: hold his spot, see what he does")
@@ -757,8 +791,9 @@ def _lanes(team, out, base, support, tid, ba, bl, cb_a, carrier, car_a, car_l, p
                 d = math.hypot(pa - qa, pl - ql)
                 if d >= SPACING:
                     continue
-                # the one off his own patch gives way (helpers and runners keep their spots)
-                fp, fq = free(p), free(q)
+                # the one off his own patch gives way (helpers, runners and men holding where they are keep their spots)
+                fp = free(p) and not pw.startswith(("hold", "wait"))
+                fq = free(q) and not qw.startswith(("hold", "wait"))
                 if not fp and not fq:
                     continue
                 # (they spread sideways - each keeps his height)
@@ -983,7 +1018,7 @@ def _attacking(team, opponents, ball, tid, ba, bl, st, now, out):
                     if getattr(o, "is_active", True) and o.role != "GK"]
         presser = patterns.pressed(car, opps_now)
         if presser is not None:
-            brk = _on_the_break(opp, car_a)
+            brk = _on_the_break(opp, car_a, car_l)
             helpers = [(p,) + to_frame(tid, p.pos) for p in team
                        if p is not carrier and p.role != "GK"
                        and getattr(p, "_planned_run", None) is None
@@ -993,7 +1028,16 @@ def _attacking(team, opponents, ball, tid, ba, bl, st, now, out):
                        and not (brk and _role_kind(p) in ("st", "wide"))
                        and (p.role not in ("LCB", "RCB") or car_a < 35.0)
                        and not (gen and car_a > AM_STAY_FROM and _is_ten(p))]
-            support = patterns.support_under_pressure(helpers, car, presser, opp, max_a, HALF_W)
+            support = patterns.support_under_pressure(helpers, car, presser, opp, max_a, HALF_W,
+                                                      forward_first=car_a < FINAL_THIRD)
+            if car_a >= FINAL_THIRD:
+                # (29 Nov, Jay P10: up there a midfielder helping holds his ground behind it - in case we lose it)
+                for p in team:
+                    if id(p) in support and _role_kind(p) == "cm":
+                        sa, sl, sw = support[id(p)]
+                        pa_, pl_ = to_frame(tid, p.pos)
+                        if sa > min(pa_, car_a):
+                            support[id(p)] = (min(pa_, car_a), sl, sw)
     if not support:
         for p in team:
             p._support_job = False

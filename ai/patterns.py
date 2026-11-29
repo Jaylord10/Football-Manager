@@ -81,7 +81,7 @@ def pressed(car, opps_now):
     return None if worst is None else (worst[1], worst[2])
 
 
-def support_under_pressure(players, car, presser, opps, max_a, half_w):
+def support_under_pressure(players, car, presser, opps, max_a, half_w, forward_first=True):
     """
     players: [(player, cur_a, cur_l)] candidates (not the carrier).
     Returns {id(player): (a, l, label)} for up to SUPPORTERS players.
@@ -120,7 +120,7 @@ def support_under_pressure(players, car, presser, opps, max_a, half_w):
             break
         # the first one offers it forward if anyone can (inside him, if he's wide); the second wherever's best
         # (29 Nov, Jay P4: "the LCM should move forward for a pass")
-        need_ahead = k == 0 and any(_ahead(a, l, ca, cl) for _s, a, l, _g in spots)
+        need_ahead = forward_first and k == 0 and any(_ahead(a, l, ca, cl) for _s, a, l, _g in spots)
         best = None
         for p, pa_, pl_ in cands:
             if id(p) in result:
