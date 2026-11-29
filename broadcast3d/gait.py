@@ -344,10 +344,45 @@ ACTIONS = {
                          "out_l": 25, "out_r": 18}),
                  (0.36, N)],
     # A touch while dribbling: a little push with the right foot (blended lightly over the running).
-    "touch": [(-0.16, N),
-              (-0.06, {"hip_r": -8, "knee_r": 45, "ankle_r": -10, "knee_l": 15}),
-              (0.00, {"hip_r": 22, "knee_r": 20, "ankle_r": -15, "knee_l": 15, "out_l": 15}),
-              (0.16, N)],
+    # (29 Nov) The first touch, cushioned: the inside of the foot comes up to meet it and gives as it arrives (the
+    # knee bending back with it), eyes down, arms a little out.
+    "touch": [(-0.18, N),
+              (-0.06, {"hip_r": 18, "knee_r": 28, "toein_r": -32, "hipout_r": 6, "knee_l": 18, "lean": 5, "nod": 14,
+                       "out_l": 22, "out_r": 14}),
+              (0.03, {"hip_r": 8, "knee_r": 40, "toein_r": -30, "hipout_r": 6, "knee_l": 22, "lean": 6, "nod": 16,
+                      "out_l": 24, "out_r": 14}),
+              (0.18, N)],
+    # Receiving on the half-turn (side-on - Jay, 28 Nov: "the LM will be side-on"): the hips already open to the
+    # pitch, he takes it across his body with the back foot and turns with it.
+    "opentouch": [(-0.20, N),
+                  (-0.06, {"turn": 24, "twist": 14, "hip_l": 16, "knee_l": 28, "toein_l": -34, "knee_r": 22,
+                           "out_r": 28, "out_l": 18, "nod": 14}),
+                  (0.06, {"turn": 40, "twist": 20, "hip_l": 8, "knee_l": 34, "toein_l": -30, "knee_r": 24,
+                          "out_r": 30, "out_l": 18, "nod": 10}),
+                  (0.32, N)],
+    # Back to goal: low, knees bent, arms out to hold the man off, the ball cushioned into his feet - then a look
+    # over his shoulder before he turns.
+    "backtouch": [(-0.20, N),
+                  (-0.05, {"hip_r": 15, "knee_r": 32, "hip_l": 15, "knee_l": 32, "toein_r": -30, "lean": 14,
+                           "out_l": 42, "out_r": 40, "arm_l": -10, "arm_r": -10, "elbow_l": 25, "elbow_r": 25,
+                           "nod": 18}),
+                  (0.06, {"hip_r": 8, "knee_r": 40, "hip_l": 14, "knee_l": 34, "toein_r": -26, "lean": 16,
+                          "out_l": 45, "out_r": 36, "elbow_l": 25, "elbow_r": 25, "nod": 10, "twist": 14}),
+                  (0.38, N)],
+    # A lay-off, first time, back to the man who gave it him: a short stab with the inside of the foot, knee over
+    # the ball, no back-lift.
+    "layoff": [(-0.14, N),
+               (-0.04, {"hip_r": 6, "knee_r": 40, "toein_r": -40, "hipout_r": 10, "knee_l": 25, "lean": 8, "nod": 16,
+                        "out_l": 30, "out_r": 20}),
+               (0.04, {"hip_r": 18, "knee_r": 28, "toein_r": -40, "hipout_r": 12, "knee_l": 25, "lean": 6, "nod": 14,
+                       "out_l": 30, "out_r": 20}),
+               (0.22, N)],
+    # A heavy touch: it runs away from him - the touch, then a lurch forward after it, reaching with the leg.
+    "heavytouch": [(-0.16, N),
+                   (0.00, {"hip_r": 22, "knee_r": 20, "ankle_r": -15, "knee_l": 15}),
+                   (0.16, {"lean": 20, "hip_l": 32, "knee_l": 40, "hip_r": -10, "knee_r": 30, "out_l": 45,
+                           "out_r": 40, "elbow_l": 30, "elbow_r": 30, "nod": -8}),
+                   (0.45, N)],
     # A header: a quick crouch and spring off both feet, the arms swung up and out (for height, and to hold
     # his space), back arched and the legs tucked behind in the air, then the trunk and neck snap forward
     # through the ball, and he lands on bent knees.  (Jump ~0.4 m for a contested header - e.g. Bobbert & van
@@ -1306,7 +1341,8 @@ def _make(actor):
         variants = [(name, keys)]
         if name in ("dive", "recover", "kick", "shot", "touch", "tackle", "punt", "cut", "brake", "slide", "shield", "boxmark", "fouled",
                     "pass", "sidepass", "loft", "flick", "backheel", "hurt", "stumble", "volley", "thigh", "stepover", "dragback",
-                    "finish", "dink", "legblock", "poke", "flinch"):
+                    "finish", "dink", "legblock", "poke", "flinch", "opentouch", "backtouch", "layoff",
+                    "heavytouch"):
             variants.append((name + "_m", [(t, mirror(p) if isinstance(p, dict) else p) for t, p in keys]))
         for vn, vk in variants:
             fn, t0, t1 = action_pose(vk)

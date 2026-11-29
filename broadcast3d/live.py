@@ -74,6 +74,8 @@ def frame_from_engine(e):
     if b.owner in everyone and b.owner.role == "GK" and getattr(b.owner, "_feet", False):
         fr["gf"] = fr["o"]                                                         # (a keeper with it at his feet)
     ricochet_mark(e, fr, e.__dict__.setdefault("_3d_rc_seen", set()))
+    if b.owner in everyone and getattr(b.owner, "_touch_clean", True) is False:   # (a heavy first touch)
+        fr["ht"] = everyone.index(b.owner)
     return fr
 
 

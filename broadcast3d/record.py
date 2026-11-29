@@ -65,6 +65,8 @@ with contextlib.redirect_stdout(io.StringIO()):
         if adv and e.time_elapsed - adv["at"] < 2.0:
             fr["adv"] = adv["team"]
         ricochet_mark(e, fr, rc_seen)                                               # (blocks, glances, toe-pokes)
+        if b.owner in everyone and getattr(b.owner, "_touch_clean", True) is False:   # (a heavy first touch)
+            fr["ht"] = everyone.index(b.owner)
         frames.append(fr)
 names = [[p.name, p.role, getattr(p, "number", None) or (i % 11) + 1] for i, p in enumerate(e.team0 + e.team1)]
 json.dump({"home": c["clubs"][home]["name"], "away": c["clubs"][away]["name"], "names": names, "frames": frames},

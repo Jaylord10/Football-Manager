@@ -2048,7 +2048,8 @@ def _viewer_left_foot(self, i, p, kind, t, k):
     stronger foot (about 1 in 5 players are left-footed)."""
     if kind in ("shield", "boxmark"):                               # (the arm out on the man's side)
         return self._shield_left.get(i, True)
-    if kind not in KICKS + SHOTS + ("touch", "tackle", "volley", "legblock", "poke"):
+    if kind not in KICKS + SHOTS + ("touch", "tackle", "volley", "legblock", "poke", "opentouch", "backtouch",
+                                    "layoff", "heavytouch"):
         return False
     F = self.m["frames"]
     ke = max(0, min(len(F) - 1, int(round(k - t * 30))))
@@ -2746,7 +2747,8 @@ class Events:
             "kick": 2, "pass": 2, "sidepass": 2, "loft": 2, "flick": 2, "backheel": 2, "touch": 1, "hurt": 8, "stumble": 3,
             "innocent": 5, "catch": 4, "gkthrow": 5, "splitstep": 3, "slap": 6, "applaud": 1, "contest": 3,
             "flickhead": 3, "volley": 2, "chest": 1, "thigh": 1, "stepover": 1, "spread": 4, "reachup": 4,
-            "smother": 6, "finish": 4, "dink": 4, "legblock": 4, "bodyblock": 4, "poke": 3, "flinch": 1}
+            "smother": 6, "finish": 4, "dink": 4, "legblock": 4, "bodyblock": 4, "poke": 3, "flinch": 1,
+            "opentouch": 1, "backtouch": 1, "layoff": 2, "heavytouch": 1}
 
     def add(self, i, k, kind):
         l = self.by_player.setdefault(i, [])
@@ -2777,6 +2779,11 @@ class Events:
 
 
 KICKS = ("kick", "pass", "sidepass", "loft", "flick", "backheel")
+TOUCH_OPEN_WIDE = 22.0   # m from the middle: a ball played forward to a man this wide - he takes it side-on (opentouch)
+TOUCH_FORWARD = 0.4      # (the ball travelling up the pitch: its direction against the way his team attacks, cos > this)
+HEAVY_AWAY = 1.6        # m: a heavy touch shows when the ball gets this far from him in the half second after
+LAYOFF_BACK = 40.0       # deg: a first-time ball sent back within this of where it came from...
+LAYOFF_FAST = 15.0       # m/s: ...slower than this, is a lay-off
 BODY_BLOCK_Z = 0.9       # m: a ball off a man higher than this hits his body (arms tucked behind him); lower, his leg
 FLINCH_WITHIN = 7.0      # m: the man who struck it flinches if it hit someone this close to him
 SHOTS = ("shot", "finish", "dink")
@@ -2875,6 +2882,45 @@ def _opp_near(F, k, gk, within):
                for j, q in enumerate(F[k]["p"]) if (j < 11) != (gk < 11) and q[6])
 
 
+def _attack_sign(F, k, i, keepers):
+    """+1 if player i's team attacks to the right (engine x up), -1 to the left: from where his keeper is."""
+    gk = keepers[0] if i < 11 else (keepers[1] if len(keepers) > 1 else None)
+    if gk is None:
+        return 1.0
+    return 1.0 if F[k]["p"][gk][0] < 550 else -1.0
+
+
+def _touch_kind(F, k, i, keepers):
+    """The first touch (29 Nov): a heavy one; on the half-turn (played forward to a wide man); back to goal (played
+    forward to a central man); otherwise the cushioned touch."""
+    import math as _m
+    if any(F[k2].get("ht") == i for k2 in range(k, min(len(F), k + 6))) and \
+            max(_m.hypot(F[k2]["b"][0] - F[k2]["p"][i][0], F[k2]["b"][1] - F[k2]["p"][i][1]) / 10.0
+                for k2 in range(k, min(len(F), k + 15))) > HEAVY_AWAY:
+        return "heavytouch"                                                 # (and it did run away from him)
+    dx, dy = F[k]["b"][0] - F[max(0, k - 3)]["b"][0], F[k]["b"][1] - F[max(0, k - 3)]["b"][1]
+    d = _m.hypot(dx, dy)
+    if d < 0.5:
+        return "touch"
+    if dx / d * _attack_sign(F, k, i, keepers) > TOUCH_FORWARD:
+        wide = abs(F[k]["p"][i][1] - 350) / 10.0
+        return "opentouch" if wide > TOUCH_OPEN_WIDE else "backtouch"
+    return "touch"
+
+
+def _layoff(F, k, a, v, gained_k):
+    """A first-time ball played straight back where it came from, softly: a lay-off (or None)."""
+    import math as _m
+    if v > LAYOFF_FAST or gained_k < 0 or k - gained_k > 6 or gained_k < 4:
+        return None
+    ix, iy = F[gained_k]["b"][0] - F[gained_k - 3]["b"][0], F[gained_k]["b"][1] - F[gained_k - 3]["b"][1]
+    ox, oy = F[min(len(F) - 1, k + 3)]["b"][0] - F[k]["b"][0], F[min(len(F) - 1, k + 3)]["b"][1] - F[k]["b"][1]
+    if _m.hypot(ix, iy) < 0.5 or _m.hypot(ox, oy) < 0.5:
+        return None
+    ang = abs(_m.degrees(_m.atan2(-ix * oy + iy * ox, -ix * ox - iy * oy)))
+    return "layoff" if ang < LAYOFF_BACK else None
+
+
 def find_events(F, keepers=(0, 11), ev=None, lo=0):
     """ev=None: the whole recording.  Live (broadcast3d/live.py): ev = the Events so far, lo = where the last
     look got up to - the frames since are looked at and added (each frame's "k" is already set)."""
@@ -2916,7 +2962,7 @@ def find_events(F, keepers=(0, 11), ev=None, lo=0):
                 ev.add(a, k, "punt" if v > 17 else "gkthrow" if v > 12 else "bowl")   # (overarm for a long one)
                 continue
             ev.add(a, k, _head_kind(F, k, a, ev) if z > 1.3 else _shot_kind(F, k, a, v, keepers) if v > 21 else
-                   "volley" if z > 0.35 else _dink(F, k, a, v, keepers) or _kick_kind(F, k, a, v))
+                   "volley" if z > 0.35 else _dink(F, k, a, v, keepers) or _layoff(F, k, a, v, gk) or _kick_kind(F, k, a, v))
             if v > 21 and z <= 1.3 and len(keepers) > 1:                   # (their keeper: a split step -
                 gk = keepers[1] if a < 11 else keepers[0]                       #  or, rushed out to him, the starfish)
                 pa, pg = F[k - 1]["p"][a], F[k - 1]["p"][gk]
@@ -2935,7 +2981,7 @@ def find_events(F, keepers=(0, 11), ev=None, lo=0):
                 ev.var[(b, k)] = "scoop"                                    #  scoops it up)
             else:
                 ev.add(b, k, _head_kind(F, k, b, ev) if z > 1.3 else "chest" if z > 1.0 else "thigh" if z > 0.45
-                       else "touch")                                        # (the first touch)
+                       else _touch_kind(F, k, b, keepers))                  # (the first touch)
         elif a >= 0 and b >= 0 and a != b:
             if (a < 11) != (b < 11) and b in keepers:
                 ev.add(b, k, "smother")                                     # (the keeper takes it off his toe)
@@ -2957,7 +3003,10 @@ def find_events(F, keepers=(0, 11), ev=None, lo=0):
                     # (a first-time ball: the kick that fits where it went - square: the side-foot pass across him,
                     #  behind him: a flick or a back-heel - 27-28 Nov, Jay: "the animated player is the wrong way":
                     #  first-time balls were all drawn as a kick straight ahead, wherever the ball went)
-                    ev.add(near[1], k, _head_kind(F, k, near[1], ev) if z > 1.3 else _kick_kind(F, k, near[1], v_))
+                    back = _m.degrees(_m.atan2(-v0[0] * v1[1] + v0[1] * v1[0], -v0[0] * v1[0] - v0[1] * v1[1]))
+                    lay = z <= 1.3 and v_ < LAYOFF_FAST and abs(back) < LAYOFF_BACK and _m.hypot(*v0[:2]) > 1.0
+                    ev.add(near[1], k, _head_kind(F, k, near[1], ev) if z > 1.3 else "layoff" if lay else
+                           _kick_kind(F, k, near[1], v_))
     for k in range(max(2, lo), len(F) - 1):                                  # a dink looping over a keeper: he
         if F[k]["o"] >= 0 or "r" in F[k]:                                    #  stretches up for it
             continue

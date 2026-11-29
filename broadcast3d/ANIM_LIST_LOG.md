@@ -15,8 +15,17 @@ Jay's list: Claude Doc "3D animations to work on" (https://claude.ai/artifact/Eb
 - 6 Ball boy: the recorder notes the goal-kick ball's phase (fr["bb"]); the ball boy behind that goal jogs to
   where the throw comes from (5 s ahead), throws it in with both hands over his head, and walks back.  Checked:
   a strip following him.
+- 7-10, 12 Receiving.  The first touch is picked by how the ball arrives (viewer._touch_kind): played forward to
+  a man out wide (over 22 m from the middle) - "opentouch", on the half-turn, hips open, taken across him with the
+  back foot; played forward to a central man - "backtouch", low, arms out holding the man off, a look over the
+  shoulder; otherwise the plain "touch", now cushioned (the inside of the foot gives as it arrives).  A heavy touch
+  (the engine's own _touch_clean - recorded as fr["ht"] - and the ball really getting 1.6 m+ away): "heavytouch",
+  a lurch after it.  A soft first-time ball straight back where it came from (within 40 deg, under 15 m/s):
+  "layoff", a stab with the inside of the foot.  In 15 minutes: 146 touches, 36 on the half-turn, 48 back to
+  goal, 10 heavy, 4 lay-offs.  Checked: strips of each.
+- 11 Shielding with an arm out: was already there (27 Nov: the arm out on the man's side) - nothing to do.
 
 ## In progress
 
 ## Left
-7-12 receiving, 19-23 keepers, 13-18 off the ball, 24-30 nice to have.
+19-23 keepers, 13-18 off the ball, 24-30 nice to have.
