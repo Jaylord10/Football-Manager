@@ -457,6 +457,23 @@ ACTIONS = {
                  (0.26, {"hip_r": 22, "knee_r": 58, "hipout_r": 26, "hip_l": 6, "knee_l": 34, "turn": -12, "tilt": 9,
                          "lean": 14, "out_l": 30, "out_r": 45, "nod": 15}),
                  (0.46, N)],
+    # (29 Nov) Dropping the shoulder: a dip of the left shoulder and a lean that way, selling it, then the weight
+    # back over to the right and away.
+    "dropshoulder": [(-0.05, N),
+                     (0.14, {"side": 14, "tilt": 8, "turn": 12, "lean": 14, "hip_l": 20, "knee_l": 45, "hip_r": 10,
+                             "knee_r": 30, "out_l": 20, "out_r": 45, "nod": 12}),
+                     (0.30, {"side": -10, "tilt": -6, "turn": -10, "lean": 12, "hip_r": 24, "knee_r": 42, "hip_l": 6,
+                             "knee_l": 28, "out_l": 45, "out_r": 22, "nod": 12}),
+                     (0.46, N)],
+    # Helping a fallen team-mate up: bent over him, right hand reaching down, then a pull up.
+    "helpup": [(-0.30, N),
+               (0.20, {"abs": 1, "lean": 35, "hip_r": 30, "knee_r": 30, "hip_l": 30, "knee_l": 30, "arm_r": 70,
+                       "out_r": 5, "elbow_r": 10, "arm_l": 10, "out_l": 15, "elbow_l": 30, "nod": 20}),
+               (0.90, {"abs": 1, "lean": 30, "hip_r": 26, "knee_r": 28, "hip_l": 26, "knee_l": 28, "arm_r": 68,
+                       "out_r": 5, "elbow_r": 12, "arm_l": 10, "out_l": 15, "elbow_l": 30, "nod": 18}),
+               (1.30, {"abs": 1, "lean": 8, "hip_r": 8, "knee_r": 10, "arm_r": 40, "out_r": 10, "elbow_r": 45,
+                       "nod": 4}),
+               (1.70, N)],
     # A block tackle with the left: low, stretching the left leg across, arms out.
     "tackle": [(-0.30, N),
                (-0.06, {"hip_l": 55, "knee_l": 12, "ankle_l": 15, "hipout_l": 20, "hip_r": 30, "knee_r": 55, "ankle_r": 20,
@@ -1391,7 +1408,7 @@ def _make(actor):
         if name in ("dive", "recover", "kick", "shot", "touch", "tackle", "punt", "cut", "brake", "slide", "shield", "boxmark", "fouled",
                     "pass", "sidepass", "loft", "flick", "backheel", "hurt", "stumble", "volley", "thigh", "stepover", "dragback",
                     "finish", "dink", "legblock", "poke", "flinch", "opentouch", "backtouch", "layoff",
-                    "heavytouch", "dropstep"):
+                    "heavytouch", "dropstep", "dropshoulder"):
             variants.append((name + "_m", [(t, mirror(p) if isinstance(p, dict) else p) for t, p in keys]))
         for vn, vk in variants:
             fn, t0, t1 = action_pose(vk)

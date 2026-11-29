@@ -2243,10 +2243,11 @@ def _viewer_stepover(self, i, p, fr, fx, fy, k):
     m in front - one every few seconds at most."""
     st = self.__dict__.setdefault("_so", {})
     s = st.get(i)
+    trick = "dropshoulder" if (p.seed // 2) % 2 else "stepover"            # (29 Nov: half of them drop a shoulder)
     if s is not None:
         t = (k - s) / 30.0
         if t <= 0.46:
-            return "stepover", t
+            return trick, t
         if t < 3.0:
             return None, 0.0
     if p.seed % 2 or p.sp < 2.0:
@@ -2258,7 +2259,7 @@ def _viewer_stepover(self, i, p, fr, fx, fy, k):
         d = math.hypot(dx, dy) / 10.0
         if 2.0 < d < 4.0 and (dx * fx + dy * fy) / (d * 10.0) > 0.7 and q[6]:
             st[i] = k
-            return "stepover", 0.0
+            return trick, 0.0
     return None, 0.0
 
 
@@ -2791,7 +2792,8 @@ class Events:
             "flickhead": 3, "volley": 2, "chest": 1, "thigh": 1, "stepover": 1, "spread": 4, "reachup": 4,
             "smother": 6, "finish": 4, "dink": 4, "legblock": 4, "bodyblock": 4, "poke": 3, "flinch": 1,
             "opentouch": 1, "backtouch": 1, "layoff": 2, "heavytouch": 1,
-            "parry": 7, "tipover": 7, "punch": 7, "claim": 7, "dropstep": 1, "frustrated": 1}
+            "parry": 7, "tipover": 7, "punch": 7, "claim": 7, "dropstep": 1, "frustrated": 1,
+            "dropshoulder": 1, "helpup": 1, "clearheader": 3}
 
     def add(self, i, k, kind):
         l = self.by_player.setdefault(i, [])
@@ -2825,6 +2827,9 @@ KICKS = ("kick", "pass", "sidepass", "loft", "flick", "backheel")
 TOUCHES = ("touch", "opentouch", "backtouch", "heavytouch")      # (the first touch, however he took it)
 TOUCH_OPEN_WIDE = 22.0   # m from the middle: a ball played forward to a man this wide - he takes it side-on (opentouch)
 TOUCH_FORWARD = 0.4      # (the ball travelling up the pitch: its direction against the way his team attacks, cos > this)
+HELP_AT = 25             # frames after he goes down (fouled: up by ~2.9 s) - a team-mate reaches a hand down...
+HELP_AT_HURT = 80        # ...(hurt: he's down ~3 s first)
+HELP_NEAR = 4.0          # m: ...if he's this close to him
 DROPSTEP_TURN = 110.0   # deg his facing swings round in 0.4 s, at...
 DROPSTEP_SPEED = 2.5    # ...m/s or more: a defender's drop step, turning to chase
 FREE_MAN = 8.0          # m: nobody of theirs this close = he was free (and fed up when the ball went astray)
@@ -3157,6 +3162,13 @@ def find_events(F, keepers=(0, 11), ev=None, lo=0):
                 l = ev.by_player.setdefault(j, [])                           #  he didn't stay down)
                 l[:] = [(k2, kd) for (k2, kd) in l if abs(k2 - k) > 8 or kd not in KICKS + TOUCHES + ("stumble",)]
                 l.append((k, "hurt" if (k + j) % 3 == 0 and j != r[1] else "fouled"))   # (not a "kick" too: the ball was
+                kh = k + (HELP_AT_HURT if (k + j) % 3 == 0 and j != r[1] else HELP_AT)    # (29 Nov: a team-mate close
+                if kh < len(F):                                                           #  by helps him up)
+                    gx_, gy_ = F[kh]["p"][j][:2]
+                    hm = min(((_m.hypot(q[0] - gx_, q[1] - gy_) / 10.0, q_) for q_, q in enumerate(F[kh]["p"])
+                              if (q_ < 11) == team and q_ != j and q_ not in keepers and q[6]), default=(99, -1))
+                    if hm[0] < HELP_NEAR and hm[1] >= 0:
+                        ev.add(hm[1], kh, "helpup")
                                                                              #  taken off him, he didn't play it;
                                                                              #  about 1 in 3 stay down, hurt)
                 px, py = F[k - 1]["p"][j][:2]                               # (the man who fouled him: hands up)

@@ -43,8 +43,16 @@ Jay's list: Claude Doc "3D animations to work on" (https://claude.ai/artifact/Eb
 - 13 Checking run, 15 the flat-out sprint, 17 pointing to organise: were already there (the "cut" when a man at
   speed changes direction 40 deg+; the sprint run cycle with the arms pumping; the centre-back pointing the line up).
   Checked: strips of a drop step and a frustrated free man from a full recorded match.
+- 24 Dropping the shoulder: the half of the trickier players who didn't do step-overs now drop a shoulder instead
+  (a dip and lean one way, then the weight over the other way).  Checked: pose sheet.
+- 28 Helping a fouled team-mate up: the nearest team-mate within 4 m as he's getting up bends over him, a hand
+  reaching down, then pulls up.  Checked: a strip from a recorded match.
 
 ## In progress
 
-## Left
-24-30 nice to have.
+## Left (harder, or the match engine doesn't do them yet)
+- 25 A sliced clearance: needs telling a clearance under pressure from a pass - doable, not done.
+- 26 A defensive header: the Mixamo men already use the motion-capture header; a hand-made one would look worse.
+- 27 A diving header: the match engine never heads a ball below 1.3 m, so it would never show.
+- 29 A physio running on: a new figure walking on and off; the engine's injuries don't stop play for treatment.
+- 30 A huddle / high-fives before kick-off: not started.
