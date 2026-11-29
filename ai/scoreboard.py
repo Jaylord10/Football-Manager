@@ -136,6 +136,8 @@ JUDGE_NOISE = (0.12, 0.005)       # how far off his sense of a value is (x |valu
 NOISE_FLOOR = 0.003               # (values near zero still get some noise)
 PRESSED_NOISE = 0.5               # x more under pressure, less with Composure
 FLAIR_TAKE_ON = 0.03              # per Flair point above 10: how much more a take-on appeals
+CROSS_BLOCKED = (0.23, 0.45, 0.30)  # a blocked cross (real, StatsBomb 360 - 28 Nov): out for a corner 23% (another go
+                                  # at the cross), back to us or a throw to us 45% (with men round us), theirs 30%
 CROSS_BASE = 0.11                 # crosses that find a man in OUR matches (aimed in behind: 15%; real ones 29%)
 CROSS_TO = (98.0, 8.0)            # a cross is met at least this far up (12 m out) and within this of the middle
 SHOT_BLOCK = 0.75                 # x per man in the way within 6 m (about a quarter of real shots are blocked)
@@ -576,7 +578,18 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
             want = rl.instructions_for(carrier).get("crossing", "normal")
             p_v = p * (1.2 if want == "more" else 0.8 if want == "less" else 1.0)
             v_cross = xg(ta, tl, header=True) * (1.0 if behind else CROSS_IN_FRONT)
-            opts.append((p_v * v_cross - LOSS_WEIGHT * (1 - p) * xt_them(ta, tl), "cross", tgt, (ta, tl), p))
+            v = p_v * v_cross - LOSS_WEIGHT * (1 - p) * xt_them(ta, tl)
+            # (28 Nov, Jay: "a cross should get blocked" - a man stood on him blocks it as often as real ones do,
+            #  gameplay/blocks.py; then it's out for a corner / throw, back to us, or theirs)
+            import gameplay.blocks as blocks
+            aim = crossing_mod._aim(carrier, tgt, opponents, "cross") - carrier.pos
+            pb = blocks.chance("cross", blocks.blocker(carrier, aim, opponents)[1])
+            if pb > 0.0:
+                v_blocked = CROSS_BLOCKED[0] * p_v * v_cross + CROSS_BLOCKED[1] * SPACE_MIN * xt(ca, cl) \
+                    - LOSS_WEIGHT * CROSS_BLOCKED[2] * xt_them(ca, cl)
+                v = (1.0 - pb) * v + pb * v_blocked
+                p *= 1.0 - pb
+            opts.append((v, "cross", tgt, (ta, tl), p))
     except Exception:
         pass
 

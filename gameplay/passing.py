@@ -93,6 +93,7 @@ def execute_pass(passer, receiver, ball, current_time, opponents=None, through_p
     because the ball decelerates less while in flight.
     """
 
+    was_dead = ball.is_dead                            # (a restart: they're 10 yards off - nobody blocks it)
     dist_to_receiver = distance(passer.pos, receiver.pos)
     dist_meters = dist_to_receiver / M_TO_PX
 
@@ -194,6 +195,11 @@ def execute_pass(passer, receiver, ball, current_time, opponents=None, through_p
     ball.last_kick_time = current_time
     ball.last_owner = passer
     passer.has_ball = False
+    if not was_dead:                                   # (a man right on him: now and then it hits him - gameplay/blocks.py)
+        opps = opponents or (world.opponents_of(passer) if world.players else [])
+        if opps:
+            import gameplay.blocks as blocks
+            blocks.roll(passer, ball, opps, current_time, "pass")
     
     # 🔧 FIX #3: Give passer a cooldown so they don't chase their own pass!
     # This makes them hold position for 0.6 seconds

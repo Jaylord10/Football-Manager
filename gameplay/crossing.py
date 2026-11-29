@@ -134,5 +134,11 @@ def execute_cross(passer, receiver, ball, now, opponents=None, kind="cross"):
     passer.last_pass_time = now
     ball.last_cross = {"team": passer.team, "time": now, "kind": kind, "passer": passer, "receiver": receiver}
     passer.has_ball = False
+    if kind == "cross":                                # (a man stood on him: it may hit him - gameplay/blocks.py)
+        import gameplay.blocks as blocks
+        import core.world as world
+        opps = opponents or (world.opponents_of(passer) if world.players else [])
+        if blocks.roll(passer, ball, opps, now, "cross") is not None:
+            STATS["blocked"] += 1
     STATS[kind] += 1
     return passer.team

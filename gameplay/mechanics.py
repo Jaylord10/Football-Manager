@@ -59,7 +59,15 @@ CUT_CLEAN_STRETCH    = 0.30   # ...less this at full stretch...
 CUT_CLEAN_FAST       = 15.0   # ...and less CUT_CLEAN_PER_MS per m/s faster than this
 CUT_CLEAN_PER_MS     = 0.02
 CUT_DEFLECT_TURN     = (20.0, 120.0)   # degrees a deflection sends it off its line
-CUT_DEFLECT_SPEED    = (0.30, 0.70)    # ...keeping this share of its speed (a toe-poke can go anywhere)
+CUT_DEFLECT_SPEED    = (0.40, 0.85)    # ...keeping this share of its speed (a toe-poke can go anywhere)
+CUT_OUT              = 0.30            # ...it goes out off him this often if he's near a line (real interceptions:
+                                       # 16% go out - StatsBomb)
+CUT_LOOP             = 0.25            # ...and sometimes it loops up off him...
+CUT_LOOP_VZ          = (2.0, 5.0)      # ...this fast (m/s) upwards
+FACING_CLEAN         = 0.15            # a pass coming straight at him (he's stepped into its path): a clean take this
+                                       # plus CUT_CLEAN_PER_CONTROL a Control point (13 -> 0.54), less for a fast one -
+                                       # otherwise it comes off him (28 Nov: real interceptions, StatsBomb - 38% he
+                                       # keeps, 22% to a team-mate, 23% back to them, 16% out)
 from gameplay.goalkeeping import resolve_keeper_contact
 import gameplay.ricochet as ricochet
 
@@ -94,6 +102,28 @@ class GameMechanics:
             return ON_RUN_REACH_TARGET
         return ON_RUN_REACH
     
+    @staticmethod
+    def _knock_loose(player, ball, now):
+        """A touch, not a take: it comes off him - a toe-poke can go anywhere, a body block drops near him."""
+        import gameplay.ricochet as rc
+        if rc._near_line(player) and random.random() < CUT_OUT:
+            # (off him and out - a throw, or a corner if it's by his own byline)
+            out, dist = rc.out_dir(player)
+            ball.vel = out * max(ball.vel.length() * random.uniform(*CUT_DEFLECT_SPEED),
+                                             (4.0 + dist * 0.6) * M_TO_PX)
+        else:
+            turn = random.uniform(*CUT_DEFLECT_TURN) * random.choice((-1.0, 1.0))
+            ball.vel = ball.vel.rotate(turn) * random.uniform(*CUT_DEFLECT_SPEED)
+        if ball.z < 1.0 * M_TO_PX and random.random() < CUT_LOOP:
+            ball.vz = random.uniform(*CUT_LOOP_VZ) * M_TO_PX        # (up off his shin)
+        ball.intended_target = None
+        ball.last_toucher = player
+        ball.last_toucher_team = player.team
+        ball.last_kick_time = now                                   # (it's a new ball: off him)
+        player._next_run_touch = now + 0.4
+        player._no_touch_until = now + 0.25
+        GameMechanics.CUT_STATS["deflected"] += 1
+
     def __init__(self):
         # Track players who are preparing to receive
         self.receiving_preparations = {}  # {player_id: context_dict}
@@ -246,6 +276,23 @@ class GameMechanics:
                             teammates = [p for p in all_players if p.team == player.team and p != player and p.role != "GK"]
                             opponents = team1 if player.team == 0 else team0
                             
+                            # An opponent's pass coming straight at him: he's stepped into its path.  Does he
+                            # take it cleanly, or does it come off him?  (28 Nov, Jay: "if they can cut it out we
+                            # need ricochets and deflections" - real interceptions: only about 4 in 10 are
+                            # controlled by the man himself, StatsBomb open data)
+                            if self._cutting_out(player, ball) and ball.intended_target is not player:
+                                control = player.attributes.get("Control", 10)
+                                if control > 25:
+                                    control /= 5.0
+                                ball_ms = ball.vel.length() / M_TO_PX
+                                p_clean = FACING_CLEAN + CUT_CLEAN_PER_CONTROL * control \
+                                    - CUT_CLEAN_PER_MS * max(0.0, ball_ms - CUT_CLEAN_FAST)
+                                if random.random() >= p_clean:
+                                    self._knock_loose(player, ball, current_time)
+                                    self.receiving_preparations.pop(player_id, None)
+                                    return
+                                GameMechanics.CUT_STATS["intercepted_facing"] += 1
+
                             # Use prepared context if available
                             prepared_context = self.receiving_preparations.get(player_id, None)
                             
@@ -305,14 +352,7 @@ class GameMechanics:
                                 p_clean = CUT_CLEAN_BASE + CUT_CLEAN_PER_CONTROL * control \
                                     - CUT_CLEAN_STRETCH * stretch - CUT_CLEAN_PER_MS * max(0.0, ball_ms - CUT_CLEAN_FAST)
                                 if random.random() >= p_clean:
-                                    # Just a toe on it - it's knocked loose
-                                    turn = random.uniform(*CUT_DEFLECT_TURN) * random.choice((-1.0, 1.0))
-                                    ball.vel = ball.vel.rotate(turn) * random.uniform(*CUT_DEFLECT_SPEED)
-                                    ball.intended_target = None
-                                    ball.last_toucher = player
-                                    ball.last_toucher_team = player.team
-                                    player._next_run_touch = current_time + 0.4
-                                    GameMechanics.CUT_STATS["deflected"] += 1
+                                    self._knock_loose(player, ball, current_time)   # (just a toe on it)
                                     return
                                 GameMechanics.CUT_STATS["intercepted"] += 1
                                 p_take = 1.0
