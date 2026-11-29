@@ -48,6 +48,7 @@ the debug overlay (press D in the match window).
 All tuning numbers are in the TUNING block.
 """
 
+import math
 import random
 from pygame.math import Vector2
 from config.constants import WIDTH, HEIGHT, M_TO_PX
@@ -98,9 +99,9 @@ CB_SPLIT         = 10.0
 BUILDUP_DEPTH    = 32.0      # "building from the back" = ball within this of our goal
 TOUCHLINE_INSET  = 3.0       # width 1.0 = this far in from the touchline
 NARROWEST        = 22.0      # width 0.0 = this much further in
-CM_BEHIND_BALL   = 8.0       # central midfielders support this far behind the ball...
+CM_BEHIND_BALL   = 5.0       # central midfielders support this far behind the ball...
 CM_BUILDUP_AHEAD = 6.0       # ...but in build-up they show ahead of it, offering a forward pass
-CM_HOLD_EXTRA    = 6.0       # a holding midfielder sits this much deeper still
+CM_HOLD_EXTRA    = 3.0       # a holding midfielder sits this much deeper still
 CM_JOIN_ATTACK   = 16.0      # box-to-box: up to this much further forward in the final third
 CM_HALF_WIDTH    = 9.0
 ZONE_B2B_FORWARD = 0.6       # a left- or right-sided central midfielder this attacking (box-to-box) uses his own area (25 Nov)
@@ -595,6 +596,148 @@ def _defending(team, tid, ba, bl, st, out, now=None, restart=None):
         out[id(p)] = (to_world(tid, a, l), why)
 
 
+# --- Lanes, spacing and not doing too much (29 Nov: Jay's positioning moments, data/decide/jay_positions.json) ---
+CM_LANE        = 18.0     # m from the middle: a central midfielder doesn't go wider than this (P1, P8: "running into
+                          # the LM's space") - unless he's helping the man on the ball
+WIDE_LANE      = 27.0     # m from the middle: a wide man's lane
+INSIDE_TAKEN   = 10.0     # m: an inside-channel wide man stays out wide if a team-mate's already within this of his
+                          # inside spot (P7: "LM running inside is a bit weird")
+SPACING        = 9.0      # m: no two of us (outside the back line) head for spots closer than this (P3: "on top of
+                          # each other")
+FB_PAST_WIDE   = 5.0      # m: a full-back's overlap goes no further than this past his wide man's spot (P8)
+FB_FIFTY_BACK  = 9.0      # m: man on the ball pressed in their half (a 50/50) - full-backs stay this far behind
+                          # him (P7: "the LB shouldn't over-commit")
+FB_ATTACKING   = 14.0     # fb_height: from this, a full-back's an attacking one
+FB_TUCK        = 20.0     # m from the middle: a far-side full-back who isn't attacking tucks round to here (P6)...
+FB_TUCK_FROM   = 50.0     # ...once the ball's this far up
+CB_SHIFT_UP    = 0.35     # attacking down one side in their half: centre-backs slide this share across (P6:
+CB_SHIFT_MAX   = 9.0      # "tuck round a bit")
+CB_INSIDE      = 6.0      # m: build-up, the full-back on his side has it - the centre-back comes in to here, about
+                          # the penalty spot (P5)
+ST_SHOW_WIDE   = 18.0     # m from the middle: the ball out wide in the middle of the pitch...
+ST_SHOW_AHEAD  = 18.0     # ...the near-side striker comes off their line to this far in front of it (P4: "ST1 should
+                          # drop a yard to support a pass")
+CALM_NEAR      = 10.0     # m: nobody this close to the man on the ball = he's not under any pressure...
+BUILDUP_CM_MIN = 26.0     # ...so in build-up the midfielders don't drop below this to show for it (P5: "no point,
+                          # the LB doesn't need support there")
+NO_DROP        = 2.0      # ...and nobody else drops back more than this from where he is for nothing (P5: the RB
+                          # "running wide and backwards when holding is fine")
+
+
+def _role_kind(p):
+    slot = getattr(p, "slot", None) or p.role
+    if slot in ("LCB", "RCB", "CB"):
+        return "cb"
+    if slot in ("LB", "RB", "LWB", "RWB"):
+        return "fb"
+    if slot in ("LM", "RM", "LW", "RW"):
+        return "wide"
+    if slot.startswith("ST") or slot == "CF":
+        return "st"
+    if slot in ("AM", "LAM", "RAM"):
+        return "am"
+    return "cm"
+
+
+def _lanes(team, out, base, support, tid, ba, bl, cb_a, carrier, car_a, car_l, presser, buildup, opp):
+    from config import slots as slots_mod
+    ps = [p for p in team if id(p) in out and p.role != "GK"]
+    kind = {id(p): _role_kind(p) for p in ps}
+    side = {id(p): (slots_mod.side(p.slot) if getattr(p, "slot", None) else LEFT.get(p.role, 0)) for p in ps}
+    cur = {id(p): to_frame(tid, p.pos) for p in ps}
+    running = {id(p) for p in ps if getattr(p, "_planned_run", None) is not None}
+    free = lambda p: id(p) not in support and id(p) not in running
+    calm = carrier is not None and car_a is not None and \
+        min((math.hypot(oa - car_a, ol - car_l) for oa, ol in opp), default=99.0) > CALM_NEAR
+
+    def put(p, a, l, why):
+        out[id(p)] = (a, l, why)
+
+    # Centre-backs: in build-up, the full-back on his side has it -> come inside; attacking down one side -> slide
+    for p in ps:
+        if kind[id(p)] != "cb" or not free(p):
+            continue
+        a, l, why = out[id(p)]
+        sd = side[id(p)]
+        if buildup and carrier is not None and kind.get(id(carrier), _role_kind(carrier)) == "fb" \
+                and sd != 0 and (slots_mod.side(carrier.slot) if getattr(carrier, "slot", None) else LEFT.get(carrier.role, 0)) == sd:
+            put(p, a, sd * CB_INSIDE, "build-up: inside, by the penalty spot")
+        elif ba > HALFWAY and abs(bl) > 12.0:
+            shift = _clamp(bl * CB_SHIFT_UP, -CB_SHIFT_MAX, CB_SHIFT_MAX)
+            split = CB_SPLIT if sd else 0.0
+            put(p, a, shift + sd * split, why + " (tucked round)")
+
+    for p in ps:
+        if not free(p):
+            continue
+        k, sd = kind[id(p)], side[id(p)]
+        a, l, why = out[id(p)]
+        s = settings(p)
+        if k == "cm" and abs(l) > CM_LANE:
+            put(p, a, math.copysign(CM_LANE, l), why + " (in his lane)")
+        elif k == "fb":
+            attacking = s.get("fb_height", 10.0) >= FB_ATTACKING
+            if sd and not attacking and ba > FB_TUCK_FROM and sd * bl < -SWITCH_SIDE:
+                a, l, why = min(a, cb_a + 6.0), sd * FB_TUCK, "full-back: tuck round (far side)"
+            wide = next((q for q in ps if kind[id(q)] == "wide" and side[id(q)] == sd), None)
+            if wide is not None and abs(out[id(wide)][1]) >= CM_LANE:
+                a = min(a, max(out[id(wide)][0] + FB_PAST_WIDE, cur[id(p)][0]))
+            if presser is not None and car_a is not None and car_a > HALFWAY:
+                a = min(a, max(car_a - FB_FIFTY_BACK, cb_a))
+            put(p, a, l, why)
+        elif k == "st" and car_a is not None and car_a < FINAL_THIRD and abs(car_l) > ST_SHOW_WIDE \
+                and (sd == 0 or sd * car_l > 0 or abs(l - car_l) < abs(l)) and a > car_a + ST_SHOW_AHEAD:
+            # Ball out wide in the middle: the near striker comes off the line a few yards to show for it (P4)
+            put(p, car_a + ST_SHOW_AHEAD, _clamp(l, -ST_HALF_WIDTH * 2, ST_HALF_WIDTH * 2), "drop off to show for it")
+        elif k == "wide" and sd and abs(l) < WIDE_LANE - 4.0:
+            if any(q is not p and kind[id(q)] in ("cm", "st", "am")
+                   and math.hypot(out[id(q)][0] - a, out[id(q)][1] - l) < INSIDE_TAKEN for q in ps):
+                put(p, a, sd * WIDE_LANE, why + " (the inside's taken: stay wide)")
+
+    # Calm build-up: nobody drops off to show for it
+    if calm:
+        for p in ps:
+            if not free(p) or kind[id(p)] == "cb":
+                continue
+            a, l, why = out[id(p)]
+            ca_, cl_ = cur[id(p)]
+            if buildup and kind[id(p)] == "cm" and a < BUILDUP_CM_MIN:
+                a = max(a, min(ca_, BUILDUP_CM_MIN))
+                why = "build-up: hold his spot"
+            ba_, bl_ = base.get(id(p), (a, l))
+            if a < ca_ - NO_DROP and ba_ > ca_ - 8.0:
+                a, l, why = ca_, cl_, "hold: he's fine where he is"
+            put(p, a, l, why)
+
+    # Spacing: nobody heads for a spot right next to a team-mate's (the back line's spacing is its own)
+    movers = [p for p in ps if kind[id(p)] != "cb"]
+    for _ in range(3):
+        for i, p in enumerate(movers):
+            for q in movers[i + 1:]:
+                pa, pl, pw = out[id(p)]
+                qa, ql, qw = out[id(q)]
+                d = math.hypot(pa - qa, pl - ql)
+                if d >= SPACING:
+                    continue
+                # the one off his own patch gives way (helpers and runners keep their spots)
+                fp, fq = free(p), free(q)
+                if not fp and not fq:
+                    continue
+                # (they spread sideways - each keeps his height)
+                da, dl = 0.0, (1.0 if pl >= ql else -1.0)
+                if abs(pl - ql) < 0.1:
+                    dl = 1.0 if (side[id(p)] or 1) >= (side[id(q)] or 0) else -1.0
+                need = math.sqrt(max(0.0, SPACING * SPACING - (pa - qa) ** 2)) - abs(pl - ql)
+                if need <= 0:
+                    continue
+                if fp and fq:
+                    mp = mq = need / 2.0
+                else:
+                    mp, mq = (need, 0.0) if fp else (0.0, need)
+                put(p, pa + da * mp, _clamp(pl + dl * mp, -HALF_W + EDGE, HALF_W - EDGE), pw)
+                put(q, qa - da * mq, _clamp(ql - dl * mq, -HALF_W + EDGE, HALF_W - EDGE), qw)
+
+
 def _attacking(team, opponents, ball, tid, ba, bl, st, now, out):
     c = _clamp(bl * ATT_SHIFT, -8.0, 8.0)
     last = _last_line(tid, opponents)
@@ -793,6 +936,7 @@ def _attacking(team, opponents, ball, tid, ba, bl, st, now, out):
     # Teamwork patterns (ai/patterns.py): help a pressed teammate, fill gaps
     import ai.patterns as patterns
     support = {}
+    presser = None
     if carrier is not None:
         def fv(v):
             return (v.x / M_TO_PX, v.y / M_TO_PX) if tid == 0 else (-v.x / M_TO_PX, -v.y / M_TO_PX)
@@ -818,6 +962,10 @@ def _attacking(team, opponents, ball, tid, ba, bl, st, now, out):
     filled = patterns.fill_gaps(entries, busy)
     out.update(support)
     out.update(filled)
+
+    # Lanes, spacing and not doing too much (29 Nov, Jay's positioning moments P1-P8)
+    base = {id(p): (a, l) for p, a, l, _w, _s in slots}
+    _lanes(team, out, base, support, tid, ba, bl, cb_a, carrier, car_a, car_l, presser, buildup, opp)
 
     for p in team:
         if id(p) not in out:

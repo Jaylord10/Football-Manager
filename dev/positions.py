@@ -53,7 +53,7 @@ def snap():
         tg = getattr(p, "target", None)
         ta, tl = to_frame(tid, tg) if tg is not None else (a, l)
         d = dict(role=label(p), a=round(a, 1), l=round(l, 1), ta=round(ta, 1), tl=round(tl, 1),
-                 state=getattr(p, "state", "?"), gk=p.role == "GK")
+                 state=getattr(p, "state", "?"), gk=p.role == "GK", why=getattr(p, "pos_reason", None))
         run = getattr(p, "_planned_run", None)
         if run is not None and not run.get("received") and e.time_elapsed - run.get("start", -99) < 6:
             d["run"] = run["kind"]
@@ -65,7 +65,18 @@ def snap():
                      ahead=round(a - ca, 1))
         return d
 
-    return dict(t=round(e.time_elapsed, 1), team=tid, carrier=label(car), a=round(ca, 1), l=round(cl, 1),
+    def raw(p):
+        run = getattr(p, "_planned_run", None)
+        return dict(team=p.team, slot=label(p), x=p.pos.x, y=p.pos.y, vx=p.vel.x, vy=p.vel.y,
+                    fx=getattr(p, "facing", None).x if getattr(p, "facing", None) is not None else None,
+                    fy=getattr(p, "facing", None).y if getattr(p, "facing", None) is not None else None,
+                    state=getattr(p, "state", None),
+                    run=None if run is None else dict(kind=run["kind"], tx=run["target"].x, ty=run["target"].y,
+                                                      start=run.get("start"), received=run.get("received")))
+    world = dict(t=e.time_elapsed, ball=dict(x=b.pos.x, y=b.pos.y, vx=b.vel.x, vy=b.vel.y),
+                 carrier=dict(team=car.team, slot=label(car)),
+                 players=[raw(p) for p in e.team0 + e.team1 if getattr(p, "is_active", True)])
+    return dict(world=world, t=round(e.time_elapsed, 1), team=tid, carrier=label(car), a=round(ca, 1), l=round(cl, 1),
                 pressed=pressed, near_carrier=round(near_c, 1),
                 score=list(getattr(e, "score", [0, 0])) if hasattr(e, "score") else None,
                 mates=[who(p, True) for p in mates if getattr(p, "is_active", True) and p is not car],

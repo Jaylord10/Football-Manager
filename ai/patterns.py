@@ -45,9 +45,12 @@ SUPPORT_RANGE      = 22.0    # m: only players this close to the ball can help
 MIN_SEPARATION_DEG = 60.0    # the two supporters' angles from the ball differ by at least this
 W_LANE             = 3.0
 W_TIME             = 2.0
-W_FORWARD          = 0.4     # per 10 m forward of the ball (backwards is allowed under pressure)
+W_FORWARD          = 1.0     # per 10 m forward of the ball (backwards is allowed under pressure)
 W_REACH            = 0.15    # cost per metre he has to travel to get there
 W_AWAY_FROM_PRESS  = 0.8     # spots on the far side from the presser
+CROSS_OVER         = 3.0     # m: a helper this far to one side of the ball doesn't come across in front of it
+AHEAD_MIN          = 2.0     # m: "in front of him"
+WIDE_FROM          = 18.0    # m from the middle: he's out wide
 STICKY             = 0.5     # last time's supporter keeps the job unless clearly worse
 
 # Fill the gap
@@ -112,7 +115,12 @@ def support_under_pressure(players, car, presser, opps, max_a, half_w):
              if math.hypot(pa_ - ca, pl_ - cl) < SUPPORT_RANGE]
     result = {}
     taken_angles = []
-    for _ in range(SUPPORTERS):
+    for k in range(SUPPORTERS + 1):
+        if len(result) >= SUPPORTERS:
+            break
+        # the first one offers it forward if anyone can (inside him, if he's wide); the second wherever's best
+        # (29 Nov, Jay P4: "the LCM should move forward for a pass")
+        need_ahead = k == 0 and any(_ahead(a, l, ca, cl) for _s, a, l, _g in spots)
         best = None
         for p, pa_, pl_ in cands:
             if id(p) in result:
@@ -121,9 +129,15 @@ def support_under_pressure(players, car, presser, opps, max_a, half_w):
             for score, a, l, ang in spots:
                 if any(_ang_diff(ang, t) < MIN_SEPARATION_DEG for t in taken_angles):
                     continue
+                if (pl_ - cl) * (l - cl) < 0 and abs(pl_ - cl) > CROSS_OVER and a > ca - 2.0:
+                    continue        # (not across in front of him to the other side - 29 Nov, Jay P8)
+                if need_ahead and not _ahead(a, l, ca, cl):
+                    continue        # (the first one offers it forward - 29 Nov, Jay P4)
                 v = score - W_REACH * math.hypot(a - pa_, l - pl_) + bonus
                 if best is None or v > best[0]:
                     best = (v, p, a, l, ang)
+        if best is None and need_ahead:
+            continue                # (nobody can get there: the second one picks freely)
         if best is None:
             break
         _, p, a, l, ang = best
@@ -133,6 +147,12 @@ def support_under_pressure(players, car, presser, opps, max_a, half_w):
     for p, _, _ in players:
         p._support_job = id(p) in result
     return result
+
+
+def _ahead(a, l, ca, cl):
+    """A forward option: in front of him - and, if he's out wide, inside him (not just down the line, where the man
+    closing him down usually is)."""
+    return a >= ca + AHEAD_MIN and (abs(cl) < WIDE_FROM or abs(l) < abs(cl) - 4.0)
 
 
 def _ang_diff(a, b):

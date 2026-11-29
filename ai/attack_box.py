@@ -40,7 +40,7 @@ SPOTS = {                      # (a, l * ball side): l > 0 is the side the ball 
     "edge":         (93.0,  -2.0),
 }
 ORDER = {                      # which spots each kind of player prefers, best first
-    "striker": ("near post", "far post", "penalty spot"),
+    "striker": ("near post", "far post", "penalty spot"),     # (the far post only if no wide man's coming)
     "wide":    ("far post", "penalty spot"),
     "mid":     ("penalty spot", "edge"),
     "am":      ("penalty spot", "far post", "edge"),
@@ -94,7 +94,9 @@ def update(run_state, team, opponents, ball):
             pa, pl = to_frame(p.team, p.pos)
             if pl * side > 0:
                 continue                             # he's on the ball side - not his job
-        cands.append((0 if kind == "striker" else 1 if kind in ("wide", "am") else 2, kind, p))
+        # (29 Nov, Jay P6: "the LM should head for the back post hoping for a cross" - the far-side wide man has
+        #  first call on the far post; the strikers take the near post and the penalty spot)
+        cands.append((0 if kind == "wide" else 1 if kind in ("striker", "am") else 2, kind, p))
     cands.sort(key=lambda c: c[0])
     for _, kind, p in cands:
         spot_name = next((s for s in ORDER[kind] if s not in taken), None)
