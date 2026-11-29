@@ -568,6 +568,25 @@ ACTIONS = {
                (0.10, {"twist": -16, "turn": -8, "arm_r": 30, "elbow_r": 80, "out_r": 20, "arm_l": 18, "elbow_l": 70,
                        "nod": -8, "lean": -4}),
                (0.45, N)],
+    # (29 Nov) A defender's drop step: turning to chase a ball played in behind him - the hips open, a big step back
+    # and across with the right foot, the shoulders following round, and he's off.
+    "dropstep": [(-0.05, N),
+                 (0.10, {"turn": -40, "twist": -18, "hip_r": -20, "knee_r": 30, "hipout_r": 15, "hip_l": 25,
+                         "knee_l": 40, "lean": 14, "out_l": 35, "out_r": 30, "arm_r": 20, "elbow_r": 60,
+                         "elbow_l": 50, "nod": 4}),
+                 (0.30, {"turn": -15, "twist": -6, "hip_r": 30, "knee_r": 50, "hip_l": -10, "knee_l": 25, "lean": 16,
+                         "arm_r": -20, "arm_l": 30, "elbow_r": 70, "elbow_l": 70}),
+                 (0.50, N)],
+    # Free, asking for it - and the ball goes somewhere else and is lost: arms out wide, palms up, a shake of the head,
+    # then one arm swiped down.
+    "frustrated": [(-0.10, N),
+                   (0.30, {"abs": 1, "arm_r": 35, "arm_l": 35, "out_r": 55, "out_l": 55, "elbow_r": 30, "elbow_l": 30,
+                           "wristy_r": 40, "wristy_l": 40, "lean": -4, "nod": -6}),
+                   (0.90, {"abs": 1, "arm_r": 30, "arm_l": 30, "out_r": 55, "out_l": 55, "elbow_r": 25,
+                           "elbow_l": 25, "wristy_r": 40, "wristy_l": 40, "lean": -2, "nod": 8}),
+                   (1.30, {"abs": 1, "arm_r": 60, "arm_l": 10, "out_r": 30, "out_l": 20, "elbow_r": 20,
+                           "elbow_l": 30, "nod": 10}),
+                   (1.70, N)],
     "stumble": [(-0.05, N),
                 (0.12, {"lean": 22, "pitch": 6, "hip_r": -12, "knee_r": 35, "hip_l": 32, "knee_l": 45, "out_r": 55,
                         "out_l": 60, "arm_r": 25, "arm_l": -10, "elbow_r": 30, "elbow_l": 30, "nod": -12}),
@@ -1372,7 +1391,7 @@ def _make(actor):
         if name in ("dive", "recover", "kick", "shot", "touch", "tackle", "punt", "cut", "brake", "slide", "shield", "boxmark", "fouled",
                     "pass", "sidepass", "loft", "flick", "backheel", "hurt", "stumble", "volley", "thigh", "stepover", "dragback",
                     "finish", "dink", "legblock", "poke", "flinch", "opentouch", "backtouch", "layoff",
-                    "heavytouch"):
+                    "heavytouch", "dropstep"):
             variants.append((name + "_m", [(t, mirror(p) if isinstance(p, dict) else p) for t, p in keys]))
         for vn, vk in variants:
             fn, t0, t1 = action_pose(vk)

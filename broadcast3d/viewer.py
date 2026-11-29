@@ -1160,7 +1160,8 @@ class Viewer(ShowBase):
             o_ = fr["o"]                                                         # (defending close to the ball in
             p.defending = (not fr.get("r") and o_ >= 0 and (o_ < 11) != (i < 11)  #  open play: side-steps and
                            and math.hypot(wx - rbx, wy - rby) < 15.0)            #  backing off are right)
-            p.scan = self._scan(i, k)                                           # (a look over his shoulder)
+            p.scan = self._scan(i, k) or self._line_look(i, fr, sp, k)          # (a look over his shoulder - or
+                                                                                #  along their back line)
             kind, t = self.events.action(i, k)
             p.mx_var = self.events.variant(i) if kind is not None else None
             p.mx_place = self._placing(i, fr, wx, wy, rbx, rby, sp, dt) if getattr(p, "keeper", False) else None
@@ -2160,7 +2161,7 @@ def _viewer_scan(self, i, k):
     at = bisect.bisect_right(l, k, key=lambda e: e[0])                     # (they're kept in time order, more
     for j in range(max(0, at - 6), min(len(l), at + 6)):                   #  or less: look around there)
         ke, kd = l[j]
-        if ke > k and kd in ("touch", "chest", "thigh"):
+        if ke > k and kd in TOUCHES + ("chest", "thigh"):
             nxt = ke if nxt is None else min(nxt, ke)
     if nxt is None:
         return 0.0
@@ -2169,6 +2170,36 @@ def _viewer_scan(self, i, k):
         u = math.sin(math.pi * (t - 0.7) / 0.5)
         return u * (60.0 if (i + nxt) % 2 else -60.0)
     return 0.0
+
+
+LINE_NEAR = 3.0          # m: an attacker running this close to their offside line (onside side)...
+LINE_SPEED = 30.0        # ...at this speed or more (recording units: m/s x 10)...
+LINE_LOOK = 55.0         # ...glances along it (degrees of head turn), about one second in every four
+
+
+def _viewer_line_look(self, i, fr, sp, k):
+    """(29 Nov) A runner holding his run on their last line looks along it to stay onside (the head turned to the
+    ball's side, now and then)."""
+    o = fr["o"]
+    if o < 0 or o == i or (o < 11) != (i < 11) or sp < LINE_SPEED or i in (0, 11):
+        return 0.0
+    if ((k + i * 13) // 30) % 4 != 0:
+        return 0.0
+    P = fr["p"]
+    gk = 11 if i < 11 else 0
+    sgn = 1.0 if P[gk][0] > 550 else -1.0                                   # (the way he attacks, engine x)
+    xs = sorted((P[j][0] * sgn for j in (range(11, 22) if i < 11 else range(0, 11)) if P[j][6]), reverse=True)
+    if len(xs) < 2:
+        return 0.0
+    line = xs[1]                                                            # (the second-last of theirs)
+    gap = (line - P[i][0] * sgn) / 10.0
+    if not 0.0 <= gap <= LINE_NEAR:
+        return 0.0
+    fx, fy = P[i][2], P[i][3]
+    bx, by = P[o][0] - P[i][0], P[o][1] - P[i][1]
+    side = 1.0 if fx * by - fy * bx > 0 else -1.0                          # (the ball's side)
+    u = math.sin(math.pi * (((k + i * 13) % 30) / 30.0))
+    return u * LINE_LOOK * side
 
 
 def _viewer_dragback(self, i, p, fr, fx, fy, k):
@@ -2684,6 +2715,7 @@ def _viewer_card_in_hand(self, p, kind):
 
 Viewer._card_in_hand = _viewer_card_in_hand
 Viewer._calling = _viewer_calling
+Viewer._line_look = _viewer_line_look
 Viewer._scorer_slide = _viewer_scorer_slide
 Viewer._restart_id = _viewer_restart_id
 Viewer._manage = _viewer_manage
@@ -2759,7 +2791,7 @@ class Events:
             "flickhead": 3, "volley": 2, "chest": 1, "thigh": 1, "stepover": 1, "spread": 4, "reachup": 4,
             "smother": 6, "finish": 4, "dink": 4, "legblock": 4, "bodyblock": 4, "poke": 3, "flinch": 1,
             "opentouch": 1, "backtouch": 1, "layoff": 2, "heavytouch": 1,
-            "parry": 7, "tipover": 7, "punch": 7, "claim": 7}
+            "parry": 7, "tipover": 7, "punch": 7, "claim": 7, "dropstep": 1, "frustrated": 1}
 
     def add(self, i, k, kind):
         l = self.by_player.setdefault(i, [])
@@ -2790,8 +2822,12 @@ class Events:
 
 
 KICKS = ("kick", "pass", "sidepass", "loft", "flick", "backheel")
+TOUCHES = ("touch", "opentouch", "backtouch", "heavytouch")      # (the first touch, however he took it)
 TOUCH_OPEN_WIDE = 22.0   # m from the middle: a ball played forward to a man this wide - he takes it side-on (opentouch)
 TOUCH_FORWARD = 0.4      # (the ball travelling up the pitch: its direction against the way his team attacks, cos > this)
+DROPSTEP_TURN = 110.0   # deg his facing swings round in 0.4 s, at...
+DROPSTEP_SPEED = 2.5    # ...m/s or more: a defender's drop step, turning to chase
+FREE_MAN = 8.0          # m: nobody of theirs this close = he was free (and fed up when the ball went astray)
 PUNCH_Z = 1.6           # m: a keeper's parry this high...
 PUNCH_FROM_WIDE = 18.0  # ...of a ball that came in from this far out wide = a punch
 CLAIM_Z = 1.8           # m: a catch this high, with someone within CLAIM_CROWD of it = claiming it through a crowd
@@ -3023,6 +3059,40 @@ def find_events(F, keepers=(0, 11), ev=None, lo=0):
                     lay = z <= 1.3 and v_ < LAYOFF_FAST and abs(back) < LAYOFF_BACK and _m.hypot(*v0[:2]) > 1.0
                     ev.add(near[1], k, _head_kind(F, k, near[1], ev) if z > 1.3 else "layoff" if lay else
                            _kick_kind(F, k, near[1], v_))
+    spun = ev.__dict__.setdefault("_spun", {})
+    for k in range(max(14, lo), len(F), 3):                                  # (29 Nov) a defender turning to chase:
+        o = F[k]["o"]                                                        #  the drop step - hips open, spin, go
+        if o < 0:
+            continue
+        for i, p in enumerate(F[k]["p"]):
+            if (i < 11) == (o < 11) or i in keepers or not p[6] or k - spun.get(i, -999) < 60:
+                continue
+            q = F[k - 12]["p"][i]
+            q3 = F[k - 3]["p"][i]
+            turn = abs((_m.degrees(_m.atan2(p[3], p[2]) - _m.atan2(q[3], q[2])) + 180.0) % 360.0 - 180.0)
+            if turn > DROPSTEP_TURN and _m.hypot(p[0] - q3[0], p[1] - q3[1]) / 10.0 * 10.0 > DROPSTEP_SPEED:
+                spun[i] = k
+                ev.add(i, k - 6, "dropstep")
+    for k in range(max(2, lo), len(F) - 61):                                 # (29 Nov) the ball goes astray and the
+        a, b = F[k - 1]["o"], F[k]["o"]                                      #  free man who was asking for it throws
+        if a < 0 or b >= 0 or a in keepers:                                  #  his arms out
+            continue
+        nxt = next((F[k2]["o"] for k2 in range(k + 1, k + 60) if F[k2]["o"] >= 0), -1)
+        if nxt < 0 or (nxt < 11) == (a < 11):
+            continue                                                         # (it got to one of ours: fine)
+        ax_ = F[k]["p"][a][0]
+        sgn = 1.0 if F[k]["p"][11 if a < 11 else 0][0] > 550 else -1.0
+        best = None
+        for j, p in enumerate(F[k]["p"]):
+            if (j < 11) != (a < 11) or j == a or j in keepers or not p[6]:
+                continue
+            ahead = (p[0] - ax_) * sgn / 10.0
+            near = min(_m.hypot(p[0] - q[0], p[1] - q[1]) / 10.0 for jj, q in enumerate(F[k]["p"])
+                       if (jj < 11) != (a < 11) and q[6])
+            if ahead > 5.0 and near > FREE_MAN and (best is None or near > best[0]):
+                best = (near, j)
+        if best is not None and (k + best[1]) % 2 == 0:                      # (about half of them show it)
+            ev.add(best[1], k + 24, "frustrated")
     for k in range(max(2, lo), len(F)):                                      # (29 Nov) a keeper's save: how he made
         sv = F[k].get("sv")                                                  #  it, if he didn't dive for it
         if not sv or not (0 <= sv[1] < len(F[k]["p"])):
@@ -3085,7 +3155,7 @@ def find_events(F, keepers=(0, 11), ev=None, lo=0):
             if near[0] < 30 and j >= 0 and not quick and (k, "fouled") not in ev.by_player.get(j, []) \
                     and (k, "hurt") not in ev.by_player.get(j, []):     # (a quick free kick by the man fouled:
                 l = ev.by_player.setdefault(j, [])                           #  he didn't stay down)
-                l[:] = [(k2, kd) for (k2, kd) in l if abs(k2 - k) > 8 or kd not in KICKS + ("touch", "stumble")]
+                l[:] = [(k2, kd) for (k2, kd) in l if abs(k2 - k) > 8 or kd not in KICKS + TOUCHES + ("stumble",)]
                 l.append((k, "hurt" if (k + j) % 3 == 0 and j != r[1] else "fouled"))   # (not a "kick" too: the ball was
                                                                              #  taken off him, he didn't play it;
                                                                              #  about 1 in 3 stay down, hurt)

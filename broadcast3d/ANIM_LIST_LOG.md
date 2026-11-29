@@ -33,8 +33,18 @@ Jay's list: Claude Doc "3D animations to work on" (https://claude.ai/artifact/Eb
   pose sheet of all four (no tip-over or punch came up in the match).
 - 23 Rushing out at a one-on-one: was already there (the starfish "spread" when he's close, and going down at a
   man's feet, "smother").
+- 14 A runner on their last line (within 3 m, onside, at speed, his side on the ball) glances along it - his head
+  turned to the ball's side - about one second in four (viewer._line_look, through the same head turn as the
+  scan).  Fixed on the way: the scan before a first touch only knew the plain "touch" - now any first touch.
+- 16 A defender's drop step: his facing swings round 110 deg+ in 0.4 s at 2.5 m/s+ while the other side has it -
+  hips open, a big step back and across, shoulders following, and he's off (about 4 a minute in a full match).
+- 18 Free and fed up: a pass lost to the other side within 2 s, and the freest team-mate ahead of the ball (nobody
+  within 8 m) throws his arms out, palms up, then swipes one down - about half the time.
+- 13 Checking run, 15 the flat-out sprint, 17 pointing to organise: were already there (the "cut" when a man at
+  speed changes direction 40 deg+; the sprint run cycle with the arms pumping; the centre-back pointing the line up).
+  Checked: strips of a drop step and a frustrated free man from a full recorded match.
 
 ## In progress
 
 ## Left
-13-18 off the ball, 24-30 nice to have.
+24-30 nice to have.
