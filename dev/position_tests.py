@@ -11,6 +11,7 @@ l = across, our left negative):
   {"who": "RCM", "move": [lo, hi]}     how far he goes from where he is (hold = a small number)
   {"who": "RM", "forward_more_than_wide": true}       he heads more up the pitch than out to the touchline
   {"who": "ST2", "no_cross_ahead": true}              doesn't cut across in front of the man on the ball
+  {"who": "ST2", "straight": 5}                       goes forward, no more than this across
 usage: python dev/position_tests.py <engine_dir> [out.json] [moment ...]
 """
 import os, sys, io, contextlib, json, math, random
@@ -132,6 +133,9 @@ def check(rule, res, car):
     if rule.get("forward_more_than_wide"):
         da, dl = ta - who["a"], abs(tl) - abs(who["l"])
         return da > dl, f"forward {da:.1f} m, wider {dl:.1f} m"
+    if "straight" in rule:
+        dl = abs(tl - who["l"])
+        return dl <= rule["straight"] and ta > who["a"], f"forward {ta - who['a']:.1f} m, across {dl:.1f} m"
     if "why_has" in rule:
         return rule["why_has"] in (who["why"] or ""), who["why"]
     if "not_ahead_of" in rule:

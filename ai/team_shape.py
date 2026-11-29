@@ -617,6 +617,12 @@ CB_INSIDE      = 6.0      # m: build-up, the full-back on his side has it - the 
 ST_SHOW_WIDE   = 18.0     # m from the middle: the ball out wide in the middle of the pitch...
 ST_SHOW_AHEAD  = 18.0     # ...the near-side striker comes off their line to this far in front of it (P4: "ST1 should
                           # drop a yard to support a pass")
+BREAK_MAX      = 4        # this many of theirs (or fewer) goal-side of the ball, in the middle third = a break
+BREAK_CHANNEL  = 17.0     # m from the middle: on a break the wide men run the channel outside their centre-backs
+ST_STRAIGHT    = 5.0      # m: a striker heading up to their last line moves across no more than this (P8: "he
+                          # doesn't need to run across, he should charge straight forward")
+HOLDER         = 0.3      # cm_forward below this = a holding midfielder...
+HOLD_BEHIND    = 10.0     # ...who stays this far behind the ball in their half (P6: "both mids charging in")
 CALM_NEAR      = 10.0     # m: nobody this close to the man on the ball = he's not under any pressure...
 BUILDUP_CM_MIN = 26.0     # ...so in build-up the midfielders don't drop below this to show for it (P5: "no point,
                           # the LB doesn't need support there")
@@ -639,7 +645,14 @@ def _role_kind(p):
     return "cm"
 
 
-def _lanes(team, out, base, support, tid, ba, bl, cb_a, carrier, car_a, car_l, presser, buildup, opp):
+def _on_the_break(opp, car_a):
+    """A counter: only a handful of theirs (not the keeper) are goal-side of the ball."""
+    if car_a is None:
+        return False
+    return sum(1 for oa, ol in opp if oa > car_a + 1.0 and oa < PITCH_L - 6.0) <= BREAK_MAX
+
+
+def _lanes(team, out, base, support, tid, ba, bl, cb_a, carrier, car_a, car_l, presser, buildup, opp, max_a):
     from config import slots as slots_mod
     ps = [p for p in team if id(p) in out and p.role != "GK"]
     kind = {id(p): _role_kind(p) for p in ps}
@@ -667,12 +680,36 @@ def _lanes(team, out, base, support, tid, ba, bl, cb_a, carrier, car_a, car_l, p
             split = CB_SPLIT if sd else 0.0
             put(p, a, shift + sd * split, why + " (tucked round)")
 
+    # A midfielder helping the man on the ball still keeps out of his wide man's lane (P8)
+    for p in ps:
+        if id(p) in support and kind[id(p)] == "cm" and abs(out[id(p)][1]) > CM_LANE:
+            a, l, why = out[id(p)]
+            put(p, a, math.copysign(CM_LANE, l), why)
+
+    brk = carrier is not None and car_a < FINAL_THIRD and _on_the_break(opp, car_a)
     for p in ps:
         if not free(p):
             continue
         k, sd = kind[id(p)], side[id(p)]
         a, l, why = out[id(p)]
         s = settings(p)
+        ca_, cl_ = cur[id(p)]
+        if brk and k in ("st", "wide"):
+            # On the break: the front men charge - the strikers straight up, the wide men into the channel outside
+            # their centre-backs (P2: "the RM should be charging forward to the right of their LCB")
+            a = max(a, max_a)
+            l = sd * BREAK_CHANNEL if k == "wide" and sd else cl_
+            put(p, a, l, "on the break: go")
+            continue
+        if k == "st" and "pin" in why and abs(l - cl_) > ST_STRAIGHT:
+            # a striker heading for the last line goes up his own channel - not across (P8)
+            l = cl_ + math.copysign(ST_STRAIGHT, l - cl_)
+            put(p, a, l, why + " (straight up)")
+            a, l, why = out[id(p)]
+        if k == "cm" and s.get("cm_forward", 0.5) < HOLDER and car_a is not None and car_a > HALFWAY:
+            # the holding midfielder stays behind it, screening - he doesn't go charging in (P6)
+            a = min(a, car_a - HOLD_BEHIND)
+            put(p, a, l, why)
         if k == "cm" and abs(l) > CM_LANE:
             put(p, a, math.copysign(CM_LANE, l), why + " (in his lane)")
         elif k == "fb":
@@ -701,9 +738,10 @@ def _lanes(team, out, base, support, tid, ba, bl, cb_a, carrier, car_a, car_l, p
                 continue
             a, l, why = out[id(p)]
             ca_, cl_ = cur[id(p)]
-            if buildup and kind[id(p)] == "cm" and a < BUILDUP_CM_MIN:
-                a = max(a, min(ca_, BUILDUP_CM_MIN))
-                why = "build-up: hold his spot"
+            if buildup and kind[id(p)] == "cm" and (a < BUILDUP_CM_MIN or a < ca_ - NO_DROP):
+                # (P5: "the RCM can just hold for a second, then move once he knows what the LB will do")
+                put(p, ca_, cl_, "build-up: hold his spot, see what he does")
+                continue
             ba_, bl_ = base.get(id(p), (a, l))
             if a < ca_ - NO_DROP and ba_ > ca_ - 8.0:
                 a, l, why = ca_, cl_, "hold: he's fine where he is"
@@ -945,9 +983,14 @@ def _attacking(team, opponents, ball, tid, ba, bl, st, now, out):
                     if getattr(o, "is_active", True) and o.role != "GK"]
         presser = patterns.pressed(car, opps_now)
         if presser is not None:
+            brk = _on_the_break(opp, car_a)
             helpers = [(p,) + to_frame(tid, p.pos) for p in team
                        if p is not carrier and p.role != "GK"
                        and getattr(p, "_planned_run", None) is None
+                       # (29 Nov, Jay P2 / P8: the strikers keep going - "charge straight forward" - rather than come
+                       #  short, until we're in the final third; on a break the wide men go too)
+                       and not (_role_kind(p) == "st" and car_a < FINAL_THIRD)
+                       and not (brk and _role_kind(p) in ("st", "wide"))
                        and (p.role not in ("LCB", "RCB") or car_a < 35.0)
                        and not (gen and car_a > AM_STAY_FROM and _is_ten(p))]
             support = patterns.support_under_pressure(helpers, car, presser, opp, max_a, HALF_W)
@@ -965,7 +1008,7 @@ def _attacking(team, opponents, ball, tid, ba, bl, st, now, out):
 
     # Lanes, spacing and not doing too much (29 Nov, Jay's positioning moments P1-P8)
     base = {id(p): (a, l) for p, a, l, _w, _s in slots}
-    _lanes(team, out, base, support, tid, ba, bl, cb_a, carrier, car_a, car_l, presser, buildup, opp)
+    _lanes(team, out, base, support, tid, ba, bl, cb_a, carrier, car_a, car_l, presser, buildup, opp, max_a)
 
     for p in team:
         if id(p) not in out:
