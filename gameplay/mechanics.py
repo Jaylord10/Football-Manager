@@ -123,6 +123,7 @@ class GameMechanics:
         player._next_run_touch = now + 0.4
         player._no_touch_until = now + 0.25
         GameMechanics.CUT_STATS["deflected"] += 1
+        ball._poke = {"player": player, "time": now}               # (for the 3D view: he got a toe to it)
 
     def __init__(self):
         # Track players who are preparing to receive

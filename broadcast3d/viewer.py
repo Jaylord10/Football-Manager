@@ -2048,7 +2048,7 @@ def _viewer_left_foot(self, i, p, kind, t, k):
     stronger foot (about 1 in 5 players are left-footed)."""
     if kind in ("shield", "boxmark"):                               # (the arm out on the man's side)
         return self._shield_left.get(i, True)
-    if kind not in KICKS + SHOTS + ("touch", "tackle", "volley"):
+    if kind not in KICKS + SHOTS + ("touch", "tackle", "volley", "legblock", "poke"):
         return False
     F = self.m["frames"]
     ke = max(0, min(len(F) - 1, int(round(k - t * 30))))
@@ -2407,7 +2407,8 @@ def make_officials(v, kits_in_use):
             [(sx * (HX + 3.0), 6.0, -sx, 0.0, kid, 1.45) for sx in (-1, 1)]
     for j, (x, y, fx, fy, outfit, ht) in enumerate(spots):
         p = AnimPlayer(v.render, outfit, "", Player.SKINS[(j * 2) % 5], (40, 32, 25), name=f"steward{j}", height=ht)
-        out.append({"p": p, "role": "edge", "pos": [x, y], "vel": [0.0, 0.0], "face": (fx, fy)})
+        out.append({"p": p, "role": "edge", "pos": [x, y], "vel": [0.0, 0.0], "face": (fx, fy),
+                    "home": (x, y), "goalboy": fx if j >= len(spots) - 2 else 0})   # (the two behind the goals)
     # Two subs from each side warming up in bibs, jogging up and down behind the boards on the far side.
     for team, x0, bib in ((0, 24.0, (240, 120, 30)), (1, 41.0, (90, 200, 80))):     # (the half the far
                                                                                         #  assistant isn't in)
@@ -2429,6 +2430,61 @@ def make_officials(v, kits_in_use):
             out.append({"p": p, "role": "sub", "team": team, "pos": [x0 - 2.6 + j * 1.3, -HY - 5.85],
                         "vel": [0.0, 0.0]})
     return out
+
+
+BOY_SEE = 150            # frames (5 s): a goal kick's ball boy sees the throw coming this far ahead...
+BOY_JOG = 3.0            # m/s: ...and jogs to where he'll throw it from
+BOY_THROW = 1.2          # s: the throw (two hands over his head - the throw-in move), from the moment it leaves him
+
+
+def _viewer_ball_boy(self, o, fr, dt, bx, by):
+    """The ball boy behind the goal throwing the keeper a ball for a goal kick (gameplay/ball_back.py): he goes to
+    where the throw comes from, throws it in, and wanders back.  True = he's busy (drawn here)."""
+    F = self.m["frames"]
+    k = fr.get("k", 0)
+    kt = None
+    for k2 in range(max(1, k - 40), min(len(F), k + BOY_SEE)):            # (the frame the throw leaves his hands)
+        if F[k2].get("bb") == "throw" and F[k2 - 1].get("bb") != "throw":
+            kt = k2
+            break
+    if kt is None:
+        return False
+    sx, sy = to_world(F[kt]["b"][0], F[kt]["b"][1])
+    if (sx > 0) != (o["goalboy"] < 0):                                    # (not his end)
+        return False
+    x, y = o["pos"]
+    t = (k - kt) / 30.0
+    p = o["p"]
+    fx, fy = (-1.0 if sx > 0 else 1.0), 0.0                               # (facing the pitch)
+    if t < 0:
+        dx, dy = sx - x, sy - y
+        d = math.hypot(dx, dy)
+        step = min(d, BOY_JOG * dt)
+        if d > 0.05:
+            x, y = x + dx / d * step, y + dy / d * step
+        o["pos"] = [x, y]
+        moving = d > 0.05
+        p.update(x, y, dx / d if moving else fx, dy / d if moving else fy, BOY_JOG * 10 if moving else 0.0, dt, True,
+                 vel=(dx / d * BOY_JOG, dy / d * BOY_JOG) if moving else (0.0, 0.0), ball=(bx, by))
+        p.act(None, 0.0)
+        return True
+    if t <= BOY_THROW:
+        kx, ky = to_world(F[min(len(F) - 1, kt + 30)]["b"][0], F[min(len(F) - 1, kt + 30)]["b"][1])
+        dx, dy = kx - x, ky - y
+        d = math.hypot(dx, dy) or 1.0
+        p.update(x, y, dx / d, dy / d, 0.0, dt, True, ball=(bx, by))
+        p.act("throwin", t)
+        return True
+    hx, hy = o["home"]                                                    # (and back to his spot)
+    dx, dy = hx - x, hy - y
+    d = math.hypot(dx, dy)
+    if d < 0.05:
+        return False
+    step = min(d, 1.3 * dt)
+    o["pos"] = [x + dx / d * step, y + dy / d * step]
+    p.update(o["pos"][0], o["pos"][1], dx / d, dy / d, 13.0, dt, True, vel=(dx / d * 1.3, dy / d * 1.3), ball=(bx, by))
+    p.act(None, 0.0)
+    return True
 
 
 def _viewer_officiate(self, fr, dt, bx, by):
@@ -2461,6 +2517,8 @@ def _viewer_officiate(self, fr, dt, bx, by):
             o["p"].update(x, y, 1.0 if vx >= 0 else -1.0, 0.0, abs(vx) * 10, dt, True, vel=(vx, 0.0), ball=(bx, by))
             o["p"].act(None, 0.0)
             continue
+        if o["role"] == "edge" and o.get("goalboy") and self._ball_boy(o, fr, dt, bx, by):
+            continue                                                        # (fetching a goal kick's ball: 29 Nov)
         if o["role"] == "edge":                                             # (stewards, ball boys: stand and watch)
             fx0, fy0 = o["face"]
             o["p"].update(x, y, fx0, fy0, 0.0, dt, True, ball=(bx, by) if fy0 * (by - y) + fx0 * (bx - x) > 0 else None)
@@ -2640,6 +2698,7 @@ Viewer._dragback = _viewer_dragback
 Viewer._throw_spot = _viewer_throw_spot
 Viewer.THROW_BACK = 0.35           # m: the thrower's middle this far outside the pitch while he throws
 Viewer._left_foot = _viewer_left_foot
+Viewer._ball_boy = _viewer_ball_boy
 Viewer._shield_side = _viewer_shield_side
 
 
@@ -2687,7 +2746,7 @@ class Events:
             "kick": 2, "pass": 2, "sidepass": 2, "loft": 2, "flick": 2, "backheel": 2, "touch": 1, "hurt": 8, "stumble": 3,
             "innocent": 5, "catch": 4, "gkthrow": 5, "splitstep": 3, "slap": 6, "applaud": 1, "contest": 3,
             "flickhead": 3, "volley": 2, "chest": 1, "thigh": 1, "stepover": 1, "spread": 4, "reachup": 4,
-            "smother": 6, "finish": 4, "dink": 4}
+            "smother": 6, "finish": 4, "dink": 4, "legblock": 4, "bodyblock": 4, "poke": 3, "flinch": 1}
 
     def add(self, i, k, kind):
         l = self.by_player.setdefault(i, [])
@@ -2718,6 +2777,8 @@ class Events:
 
 
 KICKS = ("kick", "pass", "sidepass", "loft", "flick", "backheel")
+BODY_BLOCK_Z = 0.9       # m: a ball off a man higher than this hits his body (arms tucked behind him); lower, his leg
+FLINCH_WITHIN = 7.0      # m: the man who struck it flinches if it hit someone this close to him
 SHOTS = ("shot", "finish", "dink")
 
 
@@ -2826,6 +2887,19 @@ def find_events(F, keepers=(0, 11), ev=None, lo=0):
     sp = lambda a, b: _m.dist(a[:2], b[:2]) / 10.0 * 30.0                  # m/s, from two frames
     gained = ev.__dict__.setdefault("_gained", {})
     for k in range(max(2, lo), len(F) - 4):
+        rc = F[k].get("rc")
+        if rc and 0 <= rc[1] < len(F[k]["p"]):                              # (29 Nov: a ball off a man - a block,
+            j = rc[1]                                                       #  a glance, a toe-poke - not a kick)
+            z = F[k]["b"][2] / 10.0
+            ev.add(j, k, "poke" if rc[0] == "poke" else "bodyblock" if z > BODY_BLOCK_Z else "legblock")
+            bx, by = F[k]["b"][0], F[k]["b"][1]
+            for k2 in range(k - 1, max(0, k - 15), -1):                     # (the man who struck it, if it hit the
+                o2 = F[k2]["o"]                                             #  man right in front of him: a flinch)
+                if o2 >= 0:
+                    p2 = F[k2]["p"][o2]
+                    if (o2 < 11) != (j < 11) and _m.hypot(p2[0] - bx, p2[1] - by) / 10.0 < FLINCH_WITHIN:
+                        ev.add(o2, k + 5, "flinch")
+                    break
         a, b = F[k - 1]["o"], F[k]["o"]
         if b >= 0 and a != b:
             gained[b] = (k, "r" in F[k - 1] or "r" in F[k - 2])            # (when he got it - from a dead ball?)
@@ -2869,7 +2943,8 @@ def find_events(F, keepers=(0, 11), ev=None, lo=0):
                 ev.add(b, k, "tackle")
                 if a not in keepers:
                     ev.add(a, k, "stumble")                                 # (knocked off his stride)
-        elif a < 0 and b < 0:                                               # a loose ball changes course
+        elif a < 0 and b < 0 and not any(F[k2].get("rc") for k2 in range(k - 1, min(len(F), k + 2))):
+            # a loose ball changes course (not one off a man: that's a block, above)
             v0 = [(F[k - 1]["b"][j] - F[k - 2]["b"][j]) * 3.0 for j in range(3)]
             v1 = [(F[k]["b"][j] - F[k - 1]["b"][j]) * 3.0 for j in range(3)]
             if _m.dist(v0, v1) > 5.0:

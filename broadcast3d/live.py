@@ -26,6 +26,18 @@ HEAD = 64                        # (bytes at the start of the shared memory: see
 LOG = os.path.join(HERE, "live_3d.log")
 
 
+def ricochet_mark(e, fr, seen):
+    """A ball off a man since the last frame (a block, a glance, a toe-poke): fr["rc"] = [kind, player] for the 3D
+    view's blocks (29 Nov).  seen: the times already marked."""
+    b = e.ball
+    everyone = e.team0 + e.team1
+    for key, kind in (("last_ricochet", None), ("_poke", "poke")):
+        rc = getattr(b, key, None)
+        if rc and rc.get("time") not in seen and rc.get("player") in everyone:
+            seen.add(rc["time"])
+            fr["rc"] = [kind or rc.get("kind", "block"), everyone.index(rc["player"])]
+
+
 def frame_from_engine(e):
     """One frame of the match as the 3D view reads it (the same as record.py writes)."""
     b = e.ball
@@ -38,7 +50,8 @@ def frame_from_engine(e):
                  getattr(p, "dive_state", "") if p.role == "GK" else ""] for p in everyone]}
     if getattr(b, "_back", None) is not None:                                      # (a goal kick's ball being
         import gameplay.ball_back as ball_back                                     #  fetched: that's the one shown,
-        fr["b"] = [round(v, 1) for v in ball_back.shown(b)]                        #  and the keeper carrying it has
+        fr["b"] = [round(v, 1) for v in ball_back.shown(b)]                    #  and the keeper carrying it has
+        fr["bb"] = b._back["phase"]                    # (out / throw / carry: for the ball boy, 29 Nov)
         h = ball_back.holder(b)                                                    #  it in his hands - 27 Nov)
         if h in everyone:
             fr["o"] = everyone.index(h)
@@ -60,6 +73,7 @@ def frame_from_engine(e):
         fr["adv"] = adv["team"]
     if b.owner in everyone and b.owner.role == "GK" and getattr(b.owner, "_feet", False):
         fr["gf"] = fr["o"]                                                         # (a keeper with it at his feet)
+    ricochet_mark(e, fr, e.__dict__.setdefault("_3d_rc_seen", set()))
     return fr
 
 

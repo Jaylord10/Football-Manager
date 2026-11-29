@@ -23,6 +23,9 @@ with contextlib.redirect_stdout(io.StringIO()):
 secs = float(sys.argv[1]) if len(sys.argv) > 1 else 120
 frames = []
 n = 0
+sys.path.insert(0, HERE)
+from live import ricochet_mark
+rc_seen = set()
 with contextlib.redirect_stdout(io.StringIO()):
     while n < secs * 60 and e.match_state != "full_time":
         e.step(1 / 60); n += 1
@@ -39,6 +42,7 @@ with contextlib.redirect_stdout(io.StringIO()):
         if getattr(b, "_back", None) is not None:                                  # (a goal kick's ball being
             import gameplay.ball_back as ball_back                                 #  fetched: that's the one shown,
             fr["b"] = [round(v, 1) for v in ball_back.shown(b)]                    #  and the keeper carrying it has
+            fr["bb"] = b._back["phase"]                    # (out / throw / carry: for the ball boy, 29 Nov)
             h = ball_back.holder(b)                                                #  it in his hands)
             if h in everyone:
                 fr["o"] = everyone.index(h)
@@ -60,6 +64,7 @@ with contextlib.redirect_stdout(io.StringIO()):
         adv = getattr(e, "_advantage", None)                                       # (advantage being played)
         if adv and e.time_elapsed - adv["at"] < 2.0:
             fr["adv"] = adv["team"]
+        ricochet_mark(e, fr, rc_seen)                                               # (blocks, glances, toe-pokes)
         frames.append(fr)
 names = [[p.name, p.role, getattr(p, "number", None) or (i % 11) + 1] for i, p in enumerate(e.team0 + e.team1)]
 json.dump({"home": c["clubs"][home]["name"], "away": c["clubs"][away]["name"], "names": names, "frames": frames},

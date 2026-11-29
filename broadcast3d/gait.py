@@ -494,6 +494,45 @@ ACTIONS = {
              (5.30, N)],
     # Losing the ball in a tackle: knocked off his stride - a lurch forward, arms flung out, a stumbling step
     # to stay up, then on his way.
+    # (29 Nov) A ball blocked by a leg: he slides his right leg across into its path, low, the knee nearly straight,
+    # leaning in over it, arms out for balance; it hits his shin and he comes back up.  (Left: the mirror.)
+    "legblock": [(-0.26, N),
+                 (-0.08, {"hip_l": 20, "knee_l": 45, "ankle_l": 12, "hip_r": 32, "knee_r": 22, "hipout_r": 18,
+                          "lean": 10, "turn": -12, "tilt": -6, "out_l": 45, "out_r": 30, "arm_l": 10, "elbow_l": 30,
+                          "elbow_r": 25, "nod": 10}),
+                 (0.04, {"hip_l": 26, "knee_l": 62, "ankle_l": 16, "hip_r": 52, "knee_r": 8, "hipout_r": 28,
+                         "lean": 14, "turn": -18, "tilt": -10, "side": -6, "out_l": 55, "out_r": 35, "arm_l": 15,
+                         "elbow_l": 30, "elbow_r": 25, "nod": 14}),
+                 (0.28, {"hip_l": 18, "knee_l": 42, "ankle_l": 10, "hip_r": 26, "knee_r": 20, "hipout_r": 12,
+                         "lean": 8, "turn": -8, "tilt": -4, "out_l": 40, "out_r": 28, "elbow_l": 30, "elbow_r": 25,
+                         "nod": 4}),
+                 (0.60, N)],
+    # A ball blocked with the body: side-on, arms pinned in tight to his sides (no handball), knees bent, chin down,
+    # and a flinch as it hits him.
+    "bodyblock": [(-0.30, N),
+                  (-0.06, {"turn": 28, "twist": 10, "hip_r": 14, "knee_r": 26, "hip_l": 14, "knee_l": 26,
+                           "arm_r": -30, "arm_l": -30, "out_r": -15, "out_l": -15, "elbow_r": 90, "elbow_l": 90,
+                           "lean": 6, "nod": 16}),
+                  (0.10, {"turn": 34, "twist": 14, "hip_r": 10, "knee_r": 22, "hip_l": 10, "knee_l": 22,
+                          "arm_r": -32, "arm_l": -32, "out_r": -15, "out_l": -15, "elbow_r": 95, "elbow_l": 95,
+                          "lean": 0, "side": -5, "nod": 20}),
+                  (0.50, N)],
+    # A toe-poke: he lunges, the right leg stretched out as far as it goes, the toe just getting there, low over the
+    # bent left knee, arms out - and off balance a moment after.  (Left: the mirror.)
+    "poke": [(-0.24, N),
+             (-0.08, {"hip_l": 30, "knee_l": 55, "ankle_l": 15, "hip_r": 44, "knee_r": 26, "lean": 18, "out_l": 45,
+                      "out_r": 40, "arm_l": 20, "elbow_l": 30, "elbow_r": 30, "nod": 12}),
+             (0.04, {"hip_l": 28, "knee_l": 70, "ankle_l": 20, "hip_r": 70, "knee_r": 6, "ankle_r": 18, "lean": 24,
+                     "pitch": -4, "out_l": 55, "out_r": 45, "arm_l": 25, "elbow_l": 30, "elbow_r": 30, "nod": 16}),
+             (0.30, {"hip_l": 22, "knee_l": 48, "ankle_l": 10, "hip_r": 38, "knee_r": 22, "lean": 15, "out_l": 42,
+                     "out_r": 36, "elbow_l": 30, "elbow_r": 30, "nod": 6}),
+             (0.62, N)],
+    # The man whose ball has just been blocked right in front of him: a flinch - he turns his head and shoulder away,
+    # a hand coming up.
+    "flinch": [(-0.05, N),
+               (0.10, {"twist": -16, "turn": -8, "arm_r": 30, "elbow_r": 80, "out_r": 20, "arm_l": 18, "elbow_l": 70,
+                       "nod": -8, "lean": -4}),
+               (0.45, N)],
     "stumble": [(-0.05, N),
                 (0.12, {"lean": 22, "pitch": 6, "hip_r": -12, "knee_r": 35, "hip_l": 32, "knee_l": 45, "out_r": 55,
                         "out_l": 60, "arm_r": 25, "arm_l": -10, "elbow_r": 30, "elbow_l": 30, "nod": -12}),
@@ -1267,7 +1306,7 @@ def _make(actor):
         variants = [(name, keys)]
         if name in ("dive", "recover", "kick", "shot", "touch", "tackle", "punt", "cut", "brake", "slide", "shield", "boxmark", "fouled",
                     "pass", "sidepass", "loft", "flick", "backheel", "hurt", "stumble", "volley", "thigh", "stepover", "dragback",
-                    "finish", "dink"):
+                    "finish", "dink", "legblock", "poke", "flinch"):
             variants.append((name + "_m", [(t, mirror(p) if isinstance(p, dict) else p) for t, p in keys]))
         for vn, vk in variants:
             fn, t0, t1 = action_pose(vk)
