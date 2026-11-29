@@ -1182,8 +1182,9 @@ class Viewer(ShowBase):
                 wy = self._throw_spot(wy, t)                                # (feet on or behind the line)
             p.update(wx, wy, fx, -fy, sp, dt, act, vel=vel, ball=(rbx, rby))
             dv = fr["p"][i][7] if len(fr["p"][i]) > 7 else ""
-            if dv in ("diving", "down", "recover") and getattr(p, "keeper", False):    # (a keeper's dive)
-                self._keeper_dive(i, p, dv, k)
+            if dv in ("diving", "down", "recover") and getattr(p, "keeper", False) \
+                    and not (kind in SAVE_MOVES and not self._dived(i, k)):        # (a keeper's dive - not a save
+                self._keeper_dive(i, p, dv, k)                                  #  he made on his feet)
                 continue
             if kind == "smother" and getattr(p, "keeper", False):              # (down at a man's feet)
                 self._smother(i, p, t, k)
@@ -2700,6 +2701,15 @@ Viewer._throw_spot = _viewer_throw_spot
 Viewer.THROW_BACK = 0.35           # m: the thrower's middle this far outside the pitch while he throws
 Viewer._left_foot = _viewer_left_foot
 Viewer._ball_boy = _viewer_ball_boy
+
+
+def _viewer_dived(self, i, k):
+    """Was keeper i diving in the second before frame k?"""
+    F = self.m["frames"]
+    return any(len(F[k2]["p"][i]) > 7 and F[k2]["p"][i][7] == "diving" for k2 in range(max(0, k - 30), k + 1))
+
+
+Viewer._dived = _viewer_dived
 Viewer._shield_side = _viewer_shield_side
 
 
@@ -2748,7 +2758,8 @@ class Events:
             "innocent": 5, "catch": 4, "gkthrow": 5, "splitstep": 3, "slap": 6, "applaud": 1, "contest": 3,
             "flickhead": 3, "volley": 2, "chest": 1, "thigh": 1, "stepover": 1, "spread": 4, "reachup": 4,
             "smother": 6, "finish": 4, "dink": 4, "legblock": 4, "bodyblock": 4, "poke": 3, "flinch": 1,
-            "opentouch": 1, "backtouch": 1, "layoff": 2, "heavytouch": 1}
+            "opentouch": 1, "backtouch": 1, "layoff": 2, "heavytouch": 1,
+            "parry": 7, "tipover": 7, "punch": 7, "claim": 7}
 
     def add(self, i, k, kind):
         l = self.by_player.setdefault(i, [])
@@ -2781,6 +2792,11 @@ class Events:
 KICKS = ("kick", "pass", "sidepass", "loft", "flick", "backheel")
 TOUCH_OPEN_WIDE = 22.0   # m from the middle: a ball played forward to a man this wide - he takes it side-on (opentouch)
 TOUCH_FORWARD = 0.4      # (the ball travelling up the pitch: its direction against the way his team attacks, cos > this)
+PUNCH_Z = 1.6           # m: a keeper's parry this high...
+PUNCH_FROM_WIDE = 18.0  # ...of a ball that came in from this far out wide = a punch
+CLAIM_Z = 1.8           # m: a catch this high, with someone within CLAIM_CROWD of it = claiming it through a crowd
+CLAIM_CROWD = 3.0
+SAVE_MOVES = ("parry", "tipover", "punch", "claim")
 HEAVY_AWAY = 1.6        # m: a heavy touch shows when the ball gets this far from him in the half second after
 LAYOFF_BACK = 40.0       # deg: a first-time ball sent back within this of where it came from...
 LAYOFF_FAST = 15.0       # m/s: ...slower than this, is a lay-off
@@ -3007,6 +3023,23 @@ def find_events(F, keepers=(0, 11), ev=None, lo=0):
                     lay = z <= 1.3 and v_ < LAYOFF_FAST and abs(back) < LAYOFF_BACK and _m.hypot(*v0[:2]) > 1.0
                     ev.add(near[1], k, _head_kind(F, k, near[1], ev) if z > 1.3 else "layoff" if lay else
                            _kick_kind(F, k, near[1], v_))
+    for k in range(max(2, lo), len(F)):                                      # (29 Nov) a keeper's save: how he made
+        sv = F[k].get("sv")                                                  #  it, if he didn't dive for it
+        if not sv or not (0 <= sv[1] < len(F[k]["p"])):
+            continue
+        g = sv[1]
+        bz = F[max(0, k - 1)]["b"][2] / 10.0
+        if sv[0] == "tip_over":
+            ev.add(g, k, "tipover")
+        elif sv[0] == "parry":
+            bx0 = F[max(0, k - 12)]["b"][1]                                  # (a high ball in from out wide: punched)
+            ev.add(g, k, "punch" if bz > PUNCH_Z and abs(bx0 - 350) / 10.0 > PUNCH_FROM_WIDE else "parry")
+        elif sv[0] == "catch" and bz > CLAIM_Z:
+            bx, by = F[k]["b"][0], F[k]["b"][1]
+            crowd = sum(1 for j, p in enumerate(F[k]["p"]) if j != g and p[6]
+                        and _m.hypot(p[0] - bx, p[1] - by) / 10.0 < CLAIM_CROWD)
+            if crowd >= 1:
+                ev.add(g, k, "claim")
     for k in range(max(2, lo), len(F) - 1):                                  # a dink looping over a keeper: he
         if F[k]["o"] >= 0 or "r" in F[k]:                                    #  stretches up for it
             continue

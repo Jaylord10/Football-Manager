@@ -26,6 +26,17 @@ HEAD = 64                        # (bytes at the start of the shared memory: see
 LOG = os.path.join(HERE, "live_3d.log")
 
 
+def save_mark(e, fr, seen):
+    """A keeper's save since the last frame (gameplay/goalkeeping.py ball.last_save): fr["sv"] = [how, keeper] - how:
+    catch / parry / tip_over / tip_round (for the 3D view's keepers, 29 Nov)."""
+    b = e.ball
+    everyone = e.team0 + e.team1
+    sv = getattr(b, "last_save", None)
+    if sv and sv.get("time") not in seen and sv.get("keeper") in everyone:
+        seen.add(sv["time"])
+        fr["sv"] = [sv.get("how") or sv.get("type", "catch"), everyone.index(sv["keeper"])]
+
+
 def ricochet_mark(e, fr, seen):
     """A ball off a man since the last frame (a block, a glance, a toe-poke): fr["rc"] = [kind, player] for the 3D
     view's blocks (29 Nov).  seen: the times already marked."""
@@ -74,6 +85,7 @@ def frame_from_engine(e):
     if b.owner in everyone and b.owner.role == "GK" and getattr(b.owner, "_feet", False):
         fr["gf"] = fr["o"]                                                         # (a keeper with it at his feet)
     ricochet_mark(e, fr, e.__dict__.setdefault("_3d_rc_seen", set()))
+    save_mark(e, fr, e.__dict__.setdefault("_3d_sv_seen", set()))
     if b.owner in everyone and getattr(b.owner, "_touch_clean", True) is False:   # (a heavy first touch)
         fr["ht"] = everyone.index(b.owner)
     return fr

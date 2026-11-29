@@ -720,6 +720,36 @@ ACTIONS = {
                (0.70, N)],
     # Beaten by a dink: the ball looped over him - he stretches up and back for it with one hand, head
     # turned up to watch it go over.
+    # (29 Nov) Keepers.  A parry: both hands out firm in front of him, palms to the ball, pushing it away.
+    "parry": [(-0.25, N),
+              (-0.04, {"abs": 1, "arm_r": 95, "arm_l": 95, "elbow_r": 25, "elbow_l": 25, "out_r": 14, "out_l": 14,
+                       "hip_r": 16, "knee_r": 26, "hip_l": 16, "knee_l": 26, "lean": 8, "nod": 6}),
+              (0.06, {"abs": 1, "arm_r": 92, "arm_l": 92, "elbow_r": 8, "elbow_l": 8, "out_r": 12, "out_l": 12,
+                      "hip_r": 12, "knee_r": 22, "hip_l": 12, "knee_l": 22, "lean": 4, "nod": 4}),
+              (0.55, N)],
+    # Tipping it over the bar: a spring up off the left foot, the right knee driven up, back arched, the right arm
+    # at full stretch, fingertips flicking it up and over.
+    "tipover": [(-0.30, N),
+                (-0.05, {"abs": 1, "arm_r": 168, "out_r": 10, "elbow_r": 5, "arm_l": 70, "out_l": 30, "elbow_l": 30,
+                         "lean": -14, "chest": -8, "nod": -30, "hip_r": 55, "knee_r": 75, "hip_l": 5, "knee_l": 10}),
+                (0.10, {"abs": 1, "arm_r": 175, "out_r": 8, "elbow_r": 0, "arm_l": 60, "out_l": 30, "elbow_l": 30,
+                        "lean": -18, "chest": -10, "nod": -35, "hip_r": 50, "knee_r": 70, "hip_l": 5, "knee_l": 15}),
+                (0.65, N)],
+    # Punching a cross clear: up off one foot, knee up to protect himself, both fists together driven up and out.
+    "punch": [(-0.30, N),
+              (-0.06, {"abs": 1, "arm_r": 110, "arm_l": 110, "elbow_r": 90, "elbow_l": 90, "out_r": -5, "out_l": -5,
+                       "lean": -6, "nod": -20, "hip_r": 55, "knee_r": 80, "hip_l": 5, "knee_l": 12}),
+              (0.06, {"abs": 1, "arm_r": 150, "arm_l": 150, "elbow_r": 10, "elbow_l": 10, "out_r": -5, "out_l": -5,
+                      "lean": -10, "nod": -25, "hip_r": 50, "knee_r": 75, "hip_l": 5, "knee_l": 15}),
+              (0.60, N)],
+    # Claiming a high ball through a crowd: up off one foot, the knee up in front of him, both hands up behind it,
+    # then brought down into his chest.
+    "claim": [(-0.30, N),
+              (-0.04, {"abs": 1, "arm_r": 150, "arm_l": 150, "elbow_r": 25, "elbow_l": 25, "out_r": 10, "out_l": 10,
+                       "lean": -8, "nod": -28, "hip_r": 60, "knee_r": 85, "hip_l": 5, "knee_l": 12}),
+              (0.20, {"abs": 1, "arm_r": 60, "arm_l": 60, "elbow_r": 100, "elbow_l": 100, "out_r": -10, "out_l": -10,
+                      "lean": 10, "nod": 14, "hip_r": 30, "knee_r": 50, "hip_l": 10, "knee_l": 20}),
+              (0.65, N)],
     "reachup": [(-0.25, N),
                 (0.00, {"abs": 1, "arm_r": 165, "out_r": 15, "elbow_r": 5, "arm_l": 40, "out_l": 25, "elbow_l": 30,
                         "lean": -14, "chest": -8, "nod": -35, "hip_r": 5, "knee_r": 15, "hip_l": 20, "knee_l": 30}),

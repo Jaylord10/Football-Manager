@@ -24,8 +24,17 @@ Jay's list: Claude Doc "3D animations to work on" (https://claude.ai/artifact/Eb
   "layoff", a stab with the inside of the foot.  In 15 minutes: 146 touches, 36 on the half-turn, 48 back to
   goal, 10 heavy, 4 lay-offs.  Checked: strips of each.
 - 11 Shielding with an arm out: was already there (27 Nov: the arm out on the man's side) - nothing to do.
+- 19-22 Keepers.  The recorder notes each save (the engine's ball.last_save: fr["sv"] = [how, keeper]).  A save
+  he made on his feet (no dive in the second before) is drawn as what it was: "parry" (both hands out firm,
+  pushing it away), "tipover" (up off one foot, knee driven up, fingertips over the bar), "punch" (a parry of a
+  ball above 1.6 m that came in from 18 m+ out wide: both fists up and out, knee up), "claim" (a catch above
+  1.8 m with someone within 3 m: up off one foot, knee up, hands up behind it, into his chest).  Dives are still
+  the dive.  Checked: strips of a parry and a claim from a full recorded match (7 saves: 1 parry, 1 claim);
+  pose sheet of all four (no tip-over or punch came up in the match).
+- 23 Rushing out at a one-on-one: was already there (the starfish "spread" when he's close, and going down at a
+  man's feet, "smother").
 
 ## In progress
 
 ## Left
-19-23 keepers, 13-18 off the ball, 24-30 nice to have.
+13-18 off the ball, 24-30 nice to have.
