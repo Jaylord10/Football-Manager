@@ -140,6 +140,9 @@ TURN_AWAY = (85.0, 20.0, 0.5)     # in midfield, with a man 3-8 m from him: a pa
                                   # moment 75: "RM, RCM, RB, LCM and LM should barely be options, he's facing past them
                                   # the other way").  Not in his own third or theirs: there Jay's happy with the ball
                                   # back / across (moments 33, thinking_2)
+ISOLATED = (15.0, 30.0, 0.08, 0.5)   # a man taking it with his back to goal and no team-mate within 15 m: -8% on
+                           # what he'd have there for each opponent in front of him (within 30 m) beyond 2, up to
+                           # -50% (x how much his back's to goal) - he's on his own (30 Nov, Jay, moment 56)
 TURN_LOSE = 1.5            # x a shield's chance of losing it, while he turns with the man coming (ball side-on to him)
 TURN_FULL = 0.4            # s: a turn this long (a standing about-turn with the ball) carries all that risk; a
                            # quick half-turn less
@@ -709,6 +712,15 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
             back *= 0.3          # (side-on: out wide, or a wide man - 28 Nov, Jay: "the LM has plenty of space and
                                  #  will be side-on"; a striker in the middle has his back to goal)
         v_ok = space_value(ma, ml, at_opps, t_extra + pass_time(L) + RECV_TURN * back)
+        if back > 0.0:
+            # (on his own with his back to them: nobody near enough to lay it off to, and a crowd in front of him
+            #  if he does turn - 30 Nov, Jay, moment 56: "if he turns he's on his own facing 8 opponents")
+            alone = not any(x is not m and x is not carrier and x.role != "GK"
+                            and math.hypot(*(a - b for a, b in zip(to_frame(tid, x.pos), (ma, ml)))) < ISOLATED[0]
+                            for x in teammates_with_gk)
+            if alone:
+                crowd = sum(1 for oa, ol in at_opps if oa > ma - 2.0 and math.hypot(oa - ma, ol - ml) < ISOLATED[1])
+                v_ok *= 1.0 - back * min(ISOLATED[3], ISOLATED[2] * max(0, crowd - 2))
         f = 0.6 + 0.35 * _clamp((L - LONG_FAIL[0]) / (LONG_FAIL[1] - LONG_FAIL[0]), 0.0, 1.0)
         fa, fl = ca + f * (ma - ca), cl + f * (ml - cl)
         cost = PASS_COST if ma - ca < 5.0 else 0.0

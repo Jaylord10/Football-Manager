@@ -24,7 +24,7 @@ meant to match what's deployed on his PC.** Work happens on branches.
 ## Must-pass checks before reporting any change
 
 1. **Match engine replay is unchanged** (unless the change is meant to touch the engine):
-   `python dev/replay.py . 1 60` must end with `hash 4f4b934a4d302500290575a411615f34` (since 29 Nov: positioning from Jay's moments P1-P8; crosses and
+   `python dev/replay.py . 1 60` must end with `hash a0378886c5c91d96d2ec1d57bf76fe2a` (since 29 Nov: positioning from Jay's moments P1-P8; crosses and
    passes blocked at real rates, interceptions that come off the man - `gameplay/blocks.py`; a change meant to alter
    play changes it - then update this line). With the old checklist (`FM_DECIDE=old python dev/replay.py . 1 60`) it's
    `7a545800621e2f8e5302e5e7ca40567d`.
