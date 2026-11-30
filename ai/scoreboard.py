@@ -129,11 +129,23 @@ SANDWICH = (2.5, 0.6, 12.0)       # two of theirs within this (m) of him: his pa
                                   # (30 Nov, Jay, moment 69: "with the players around him the only option should be
                                   # shield or carry")
 BEHIND_DEG = 100.0                # a team-mate more than this far round from the way he's facing is "behind him"
+# TURNING (30 Nov, Jay: "if he turns, what possibilities does it offer - so the turn becomes more valuable than his
+# forward-facing options"; moment 75 "he's facing past them", moment 76 "if he turns out then passes, that's best").
+# A pass he has to turn round for costs the time the turn takes (core/kick_angle.py - the same turn the engine makes
+# him do before he strikes it), and the man nearest him closes in meanwhile.  With a man within LOOKED_ROUND, a
+# team-mate behind him (BEHIND_DEG) isn't a pass at all - he has to turn first: the "turn" option, worth what's on
+# once he's round.
 TURN_AWAY = (85.0, 20.0, 0.5)     # in midfield, with a man 3-8 m from him: a pass BACK to a team-mate more than 85 deg
-                                  # round from the way he's facing means turning round while the man closes - its odds
-                                  # come down, up to x0.5 by 105 deg (30 Nov, Jay, moment 75: "RM, RCM, RB, LCM and LM
-                                  # should barely be options, he's facing past them the other way").  Not in his own
-                                  # third or theirs: there Jay's happy with the ball back / across (moments 33, thinking_2)
+                                  # round from the way he's facing comes off less, up to x0.5 by 105 deg (30 Nov, Jay,
+                                  # moment 75: "RM, RCM, RB, LCM and LM should barely be options, he's facing past them
+                                  # the other way").  Not in his own third or theirs: there Jay's happy with the ball
+                                  # back / across (moments 33, thinking_2)
+TURN_LOSE = 1.5            # x a shield's chance of losing it, while he turns with the man coming (ball side-on to him)
+TURN_FULL = 0.4            # s: a turn this long (a standing about-turn with the ball) carries all that risk; a
+                           # quick half-turn less
+TURN_NEXT = 0.8            # share of the best pass he'd have once he's round that counts now (it may be gone; one
+                           # move ahead, like a carry - NEXT_W)
+TURN_AGAIN = 1.5           # s: having just turned, he doesn't turn straight back
 TAKE_ON_MIN = (0.65, 0.52, 0.50)    # he only thinks about taking a man on with at least this chance of beating him -
                                   # in our third / midfield / their third (27 Nov, Jay: outside their third only if he's
                                   # exceptional)
@@ -570,6 +582,34 @@ def _clamp(x, lo, hi):
     return lo if x < lo else hi if x > hi else x
 
 
+def _lose_at(carrier, d, mult=1.0):
+    """Chance he loses it keeping it (or turning with it, mult) with the nearest man d m away."""
+    if d >= HOLD_SAFE:
+        return 0.01
+    lose = HOLD_LOSS_MAX * _clamp((HOLD_SAFE - d) / (HOLD_SAFE - 1.0), 0.0, 1.0)
+    lose *= 1.25 - 0.025 * (_stat(carrier, "Strength") - 10) - 0.0125 * (_stat(carrier, "Balance") - 10)
+    return _clamp(lose * mult, 0.01, 0.9)
+
+
+def _after_turn(carrier, face, opps, ca, cl, near_d):
+    """Turning to face `face` (world vector): (seconds it takes, how near the nearest man is once he's round,
+    opps with that man moved in)."""
+    import core.kick_angle as ka
+    try:
+        t = ka.turn_time(carrier, face)
+    except Exception:
+        t = 0.0
+    if t <= 0.0 or not opps or near_d >= 30.0:
+        return t, near_d, opps
+    k = min(range(len(opps)), key=lambda i: math.hypot(opps[i][0] - ca, opps[i][1] - cl))
+    d_after = max(0.5, near_d - CHASER_SPEED * max(0.0, t - CHASER_REACT))
+    oa, ol = opps[k]
+    f = d_after / max(near_d, 1e-6)
+    moved = list(opps)
+    moved[k] = (ca + (oa - ca) * f, cl + (ol - cl) * f)
+    return t, d_after, moved
+
+
 def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, now, mechanics):
     """Weigh up every option, do the best one (as he judges it).  Returns his team id."""
     import ai.spot_value as spot_value
@@ -601,31 +641,23 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
     see_p = SEE_OUT_OF_CONE[0] + SEE_OUT_OF_CONE[1] * vision
     passing = _stat(carrier, "Passing")
     sandwiched = sum(1 for oa, ol in opps if math.hypot(oa - ca, ol - cl) < SANDWICH[0]) >= 2
-    for m in teammates_with_gk:
-        ma, ml = to_frame(tid, m.pos)
-        L = math.hypot(ma - ca, ml - cl)
-        if L < PASS_MIN or L > PASS_MAX:
-            continue
-        if not picture and near_d < LOOKED_ROUND and _behind(carrier, m) and random.random() > see_p:
-            continue
-        if pressed and _angle_from_facing(carrier, m) > PRESSED_NO_BACK:
-            continue
+    def pass_value(m, ma, ml, L, at_opps, at_pressed, t_extra, p_mult=1.0):
+        """(value, chance it comes off) of a pass to m, struck t_extra s from now - or None if it's not on."""
         ang_m = math.degrees(math.atan2(ml - cl, ma - ca))
         if any(math.hypot(oa - ca, ol - cl) < PASS_BLOCK[0]
                and abs(_angle_diff(math.degrees(math.atan2(ol - cl, oa - ca)), ang_m))
                < math.degrees(math.atan2(PASS_BLOCK[1], max(0.3, math.hypot(oa - ca, ol - cl))))
-               for oa, ol in opps):
-            continue
-        lane, t = spot_value.lane_and_time(ma, ml, ca, cl, opps, L)
+               for oa, ol in at_opps):
+            return None
+        lane, t = spot_value.lane_and_time(ma, ml, ca, cl, at_opps, L)
         per = PASS_SKILL[0] + PASS_SKILL[1] * max(0.0, L - PASS_SKILL[2])
-        p = _clamp(pass_odds(L, lane, t, pressed) + per * (passing - 10), 0.03, 0.97)
+        p = _clamp(pass_odds(L, lane, t, at_pressed) + per * (passing - 10), 0.03, 0.97)
         if sandwiched and L > SANDWICH[2]:
             p *= SANDWICH[1]       # (two men on him: he can't open up to hit it any distance - 30 Nov, Jay, moment
                                    #  69; a short lay-off he still can - moment 13)
         if lane < LOFTED_PASS[2]:
             p = _clamp(p * (LOFTED_PASS[0] + LOFTED_PASS[1] * (passing - 10)), 0.03, 0.97)
-        if PRESSED_M <= near_d < LOOKED_ROUND and ma < ca and THIRD < ca < 2 * THIRD:
-            p *= 1.0 - TURN_AWAY[2] * _clamp((_angle_from_facing(carrier, m) - TURN_AWAY[0]) / TURN_AWAY[1], 0.0, 1.0)
+        p *= p_mult
         # (he takes it facing the ball - to play on forward he has to turn first, and a man near him gets to him
         #  meanwhile: 28 Nov, Jay - "he'd be facing the passer so would need to turn, at which point he'd have a
         #  defender on him")
@@ -634,13 +666,78 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
         if back > 0.0 and (abs(ml) > RECV_WIDE or getattr(m, "slot", m.role) in RECV_SIDE_ON):
             back *= 0.3          # (side-on: out wide, or a wide man - 28 Nov, Jay: "the LM has plenty of space and
                                  #  will be side-on"; a striker in the middle has his back to goal)
-        v_ok = space_value(ma, ml, opps, pass_time(L) + RECV_TURN * back)
+        v_ok = space_value(ma, ml, at_opps, t_extra + pass_time(L) + RECV_TURN * back)
         f = 0.6 + 0.35 * _clamp((L - LONG_FAIL[0]) / (LONG_FAIL[1] - LONG_FAIL[0]), 0.0, 1.0)
         fa, fl = ca + f * (ma - ca), cl + f * (ml - cl)
         cost = PASS_COST if ma - ca < 5.0 else 0.0
         if p < HOPEFUL:
             v_ok *= (p / HOPEFUL) ** 2
-        opts.append((p * v_ok - LOSS_WEIGHT * (1 - p) * xt_them(fa, fl) - cost, "pass", m, None, p))
+        return p * v_ok - LOSS_WEIGHT * (1 - p) * xt_them(fa, fl) - cost, p
+
+    turn_to = []         # team-mates behind him he'd have to turn round for
+    for m in teammates_with_gk:
+        ma, ml = to_frame(tid, m.pos)
+        L = math.hypot(ma - ca, ml - cl)
+        if L < PASS_MIN or L > PASS_MAX:
+            continue
+        behind_me = _behind(carrier, m)
+        if not picture and near_d < LOOKED_ROUND and behind_me and random.random() > see_p:
+            continue
+        if behind_me and near_d < LOOKED_ROUND:
+            turn_to.append(m)
+        if pressed and _angle_from_facing(carrier, m) > PRESSED_NO_BACK:
+            continue
+        if near_d < LOOKED_ROUND:          # (nobody near: he's had time to open up already)
+            t_turn, d_after, opps_after = _after_turn(carrier, m.pos - carrier.pos, opps, ca, cl, near_d)
+        else:
+            t_turn, d_after, opps_after = 0.0, near_d, opps
+        if PRESSED_M <= near_d < LOOKED_ROUND and ma < ca and THIRD < ca < 2 * THIRD:
+            # (in midfield, facing away from a man behind him with a man 3-8 m off: barely an option - TURN_AWAY)
+            away = _clamp((_angle_from_facing(carrier, m) - TURN_AWAY[0]) / TURN_AWAY[1], 0.0, 1.0)
+        else:
+            away = 0.0
+        r = pass_value(m, ma, ml, L, opps_after, d_after < PRESSED_M, t_turn)
+        if r is None:
+            continue
+        v, p = r
+        if away > 0.0:
+            r = pass_value(m, ma, ml, L, opps_after, d_after < PRESSED_M, t_turn, p_mult=1.0 - TURN_AWAY[2] * away)
+            v, p = r
+        if t_turn > 0.0 and d_after < HOLD_SAFE:          # (he could lose it turning)
+            lose = _lose_at(carrier, d_after, TURN_LOSE) * _clamp(t_turn / TURN_FULL, 0.0, 1.0)
+            if lose > 0.0:
+                v = (1 - lose) * v - LOSS_WEIGHT * lose * here_them
+                p *= 1 - lose
+        opts.append((v, "pass", m, None, p))
+
+    # --- turn round: worth what's on once he's facing the other way ---------------------------------------
+    if turn_to and now - getattr(carrier, "_turned_at", -9.0) > TURN_AGAIN:
+        best = None
+        for m in turn_to:
+            face = m.pos - carrier.pos
+            t_turn, d_after, opps_after = _after_turn(carrier, face, opps, ca, cl, near_d)
+            lose = _lose_at(carrier, d_after, TURN_LOSE) * _clamp(t_turn / TURN_FULL, 0.0, 1.0)
+            nxt = None
+            for x in teammates_with_gk:                  # (once he's round: everyone within BEHIND_DEG of his new way)
+                if x is carrier or face.length_squared() < 1e-9:
+                    continue
+                to = x.pos - carrier.pos
+                if to.length_squared() < 1e-9 or abs(_angle_diff(face.angle_to(to), 0.0)) > BEHIND_DEG:
+                    continue
+                xa, xl = to_frame(tid, x.pos)
+                Lx = math.hypot(xa - ca, xl - cl)
+                if Lx < PASS_MIN or Lx > PASS_MAX:
+                    continue
+                r = pass_value(x, xa, xl, Lx, opps_after, d_after < PRESSED_M, t_turn)
+                if r is not None and (nxt is None or r[0] > nxt):
+                    nxt = r[0]
+            if nxt is None:
+                continue
+            v = (1 - lose) * TURN_NEXT * nxt - LOSS_WEIGHT * lose * here_them - HOLD_COST
+            if best is None or v > best[0]:
+                best = (v, m, 1 - lose)
+        if best is not None:
+            opts.append((best[0], "turn", best[1], None, best[2]))
 
     # --- through ball into space ---------------------------------------------
     try:
@@ -762,6 +859,14 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
             continue
         t_me = CARRY_M / CARRY_SPEED
         risk = CARRY_LOST * (1.3 - 0.03 * (dribbling - 10))
+        if near_d < LOOKED_ROUND:
+            # (the same turn a pass that way would need: it takes time, and with a man coming he could lose it -
+            #  30 Nov, Jay: "a turn's value should be measured in the same way")
+            t_turn, d_after, _ = _after_turn(carrier, Vector2(to_world(tid, ta, tl)) - carrier.pos, opps, ca, cl, near_d)
+            if t_turn > 0.0:
+                t_me += t_turn
+                if d_after < HOLD_SAFE:
+                    risk += _lose_at(carrier, d_after, TURN_LOSE) * _clamp(t_turn / TURN_FULL, 0.0, 1.0)
         risk += PURSUER[1] * _clamp((PURSUER[0] - near_d) / PURSUER[0], 0.0, 1.0) * (1.2 - 0.02 * (dribbling - 10))
         risk += CARRY_CLOSE[1] * _clamp((CARRY_CLOSE[0] - near_d) / (CARRY_CLOSE[0] - CARRY_MIN_GAP), 0.0, 1.0) \
             * _closing_share(ca, cl, ang, opps, near_d)
@@ -868,6 +973,16 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
         ta, tl = tgt
         speed = 1.0 if near_d > 4.0 else 0.85
         mechanics.execute_dribble(carrier, to_world(tid, ta, tl), ball, now, speed_mult=speed)
+        carrier.last_decision_time = now
+    elif kind == "turn":
+        # (round to face him - a touch that way, then he looks again: TURN_AGAIN)
+        face = tgt.pos - carrier.pos
+        if face.length_squared() > 1e-9:
+            target = carrier.pos + face.normalize() * (0.8 * M_TO_PX)
+            target.x = _clamp(target.x, 0, WIDTH)
+            target.y = _clamp(target.y, 0, HEIGHT)
+            mechanics.execute_dribble(carrier, target, ball, now, speed_mult=0.3)
+        carrier._turned_at = now
         carrier.last_decision_time = now
     elif kind == "take_on":
         ba, bl = extra
