@@ -66,6 +66,8 @@ for m in data["moments"]:
             return False
         if kind in ("pass", "through", "lead") and how:
             return o["target"] == how
+        if kind == "turn" and how:
+            return o["target"] == how
         if kind == "carry" and how and o["at"]:
             dl, da = o["at"][1] - m["l"], o["at"][0] - m["a"]
             inside = dl * (-1 if m["l"] > 0 else 1) > 1.0

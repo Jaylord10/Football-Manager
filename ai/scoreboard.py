@@ -40,6 +40,8 @@ _options (dev/decisions.py prints them).
 import json
 import math
 import os
+import sys
+import os
 import random
 
 from pygame.math import Vector2
@@ -143,13 +145,20 @@ TURN_AWAY = (85.0, 20.0, 0.5)     # in midfield, with a man 3-8 m from him: a pa
 ISOLATED = (15.0, 30.0, 0.08, 0.5)   # a man taking it with his back to goal and no team-mate within 15 m: -8% on
                            # what he'd have there for each opponent in front of him (within 30 m) beyond 2, up to
                            # -50% (x how much his back's to goal) - he's on his own (30 Nov, Jay, moment 56)
-TURN_LOSE = 1.5            # x a shield's chance of losing it, while he turns with the man coming (ball side-on to him)
+_DBG = bool(os.environ.get("FM_TURNDBG"))   # (dev: print how each turn scores)
+TURN_LOSE = 0.5            # x a shield's chance of losing it, while he turns with the man coming (ball side-on to him)
 TURN_FULL = 0.4            # s: a turn this long (a standing about-turn with the ball) carries all that risk; a
                            # quick half-turn less
-TURN_WAYS = (0.0, 45.0, -45.0, 90.0, -90.0, 135.0, -135.0, 180.0)   # deg (0 = facing their goal): the ways he
-                           # could turn to face...
-TURN_MIN = 60.0            # ...at least this far round from the way he's facing now (less isn't a turn)
-TURN_COST = 0.0005         # a turn on its own isn't free either (on top of HOLD_COST): he's not going anywhere while
+TURN_WAYS = (180.0,)       # deg round from the way he's facing now: a turn is turning round to face the other way
+                           # (30 Nov, Jay, moments 87/89/91/92: "why can't he turn fully to face the opposite
+                           # direction?", "he isn't really turning, he's more or less facing the same way", "the turn
+                           # should be behind him", "the turn across right is bad") - a half-turn isn't a turn: he can
+                           # already see and play to his side
+TURN_SHIELD = 90.0        # deg: the nearest man this far round from the way he ends up facing is behind him - turning
+                           # his back on him is shielding it, no extra risk
+TURN_INTO = (5.0, 50.0, 2.0)   # a man within 5 m and within 50 deg of the way he'd end up facing: he'd be turning
+                           # into him - x2 the risk of losing it turning (Jay, moment 89: "he turns into the defender")
+TURN_COST = 0.0003         # a turn on its own isn't free either (on top of HOLD_COST): he's not going anywhere while
                            # he does it - it has to open the game up a bit to be worth it
 TURN_AGAIN = 1.5           # s: having just turned, he doesn't turn straight back
 # THE PICTURE IN FRONT OF HIM (30 Nov, Jay: "the turn should be scored on its own, with its own value - what happens
@@ -162,6 +171,7 @@ OPEN_TOP = 3               # the picture = the average of his best this-many tea
                            # on, and how good the places they're in are - fewer than 3 and the rest count nothing)
 MATES_ON = 2.5             # m/s team-mates push on up the pitch while he carries it (a jog - up to their last
                            # line): a carry buys them time (30 Nov, Jay, moment 56: "a carry lets the LM push on")
+TURN_OPEN_W = 0.5          # ...for a turn: the ball doesn't go anywhere - changing the picture is the whole point of it
 OPEN_W = 0.3               # x the change in that picture a turn or a carry makes, added to what it's worth
 TAKE_ON_MIN = (0.65, 0.52, 0.50)    # he only thinks about taking a man on with at least this chance of beating him -
                                   # in our third / midfield / their third (27 Nov, Jay: outside their third only if he's
@@ -617,14 +627,13 @@ def picture_ahead(a, l, face_deg, mates, opps, t=0.0, pressed=False):
     return sum(qs[:OPEN_TOP]) / OPEN_TOP
 
 
-def _turn_name(deg):
-    d = (deg + 180.0) % 360.0 - 180.0
+def _turn_name(rel):
+    """A turn, by how far round he goes (deg, + = round to his right)."""
+    d = (rel + 180.0) % 360.0 - 180.0
     side = "right" if d > 0 else "left"
-    if abs(d) < 1:
-        return "to face goal"
     if abs(abs(d) - 180) < 1:
-        return "back"
-    return {45: f"up-{side}", 90: f"across {side}", 135: f"back-{side}"}[int(round(abs(d)))]
+        return "full turn"
+    return {90: f"half-turn {side}", 135: f"turn back {side}"}[int(round(abs(d)))]
 
 
 def _lose_at(carrier, d, mult=1.0):
@@ -767,21 +776,35 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
     last_line = max([oa for oa, ol in opps] or [PITCH_L])
     face_now = _facing_deg(carrier)
     open_now = picture_ahead(ca, cl, face_now, mates_fr, opps, 0.0, pressed)
-    if near_d < LOOKED_ROUND and now - getattr(carrier, "_turned_at", -9.0) > TURN_AGAIN:
+    if near_d < HOLD_SAFE and now - getattr(carrier, "_turned_at", -9.0) > TURN_AGAIN:
+        # (nobody within 7 m: he's time to open up and look - turning isn't a decision then; Jay, moment 89)
         best_turn = None
-        for way in TURN_WAYS:
-            if abs(_angle_diff(way, face_now)) < TURN_MIN:
-                continue
+        run_ahead = space_value(ca, cl, opps, 0.5) - space_value(ca, cl, opps, 0.5, look=False)
+        for rel in TURN_WAYS:
+            way = face_now + rel
             r = math.radians(way)
             face = Vector2(to_world(tid, ca + math.cos(r), cl + math.sin(r))) - carrier.pos
             t_turn, d_after, opps_after = _after_turn(carrier, face, opps, ca, cl, near_d)
-            lose = _clamp(_lose_at(carrier, d_after) + _lose_at(carrier, d_after, TURN_LOSE)
-                          * _clamp(t_turn / TURN_FULL, 0.0, 1.0), 0.01, 0.9)
-            there = space_value(ca, cl, opps_after, t_turn + 0.5, look=False) \
-                + OPEN_W * (picture_ahead(ca, cl, way, mates_fr, opps_after, t_turn, d_after < PRESSED_M) - open_now)
+            # (where's the man once he's round?  Behind him: he's turned his back on him - he's shielding it, no
+            #  riskier than keeping it.  In front of him: he's turned into him.  - Jay, moments 87 / 89)
+            near_xy = min(opps, key=lambda o: math.hypot(o[0] - ca, o[1] - cl)) if opps else None
+            man_rel = abs(_angle_diff(math.degrees(math.atan2(near_xy[1] - cl, near_xy[0] - ca)), way)) if near_xy else 180.0
+            into = near_d < TURN_INTO[0] and man_rel < TURN_INTO[1]
+            extra = 0.0 if man_rel >= TURN_SHIELD else TURN_LOSE * (TURN_INTO[2] if into else 1.0)
+            lose = _clamp(_lose_at(carrier, near_d) * (1.0 + extra * _clamp(t_turn / TURN_FULL, 0.0, 1.0)), 0.01, 0.9)
+            #  (the same base risk as keeping it - he turns in that moment - plus the turn's own)
+            # (he turns in the moment he'd otherwise keep it - holding it is half a second too)
+            # (and facing up the pitch with grass in front of him, turning round turns his back on it - Jay, moment 89)
+            run_lost = run_ahead if abs(_angle_diff(face_now, 0.0)) < 90.0 <= abs(_angle_diff(way, 0.0)) else 0.0
+            there = space_value(ca, cl, opps_after, max(0.5, t_turn), look=False) - run_lost \
+                + TURN_OPEN_W * (picture_ahead(ca, cl, way, mates_fr, opps_after, t_turn, d_after < PRESSED_M) - open_now)
             v = (1 - lose) * there - LOSS_WEIGHT * lose * here_them - HOLD_COST - TURN_COST
+            if _DBG:
+                print(f"TURN t {t_turn:.2f} near {near_d:.1f}->{d_after:.1f} man_rel {man_rel:.0f} lose {lose:.2f} "
+                      f"there {there*100:.2f} run_lost {run_lost*100:.2f} now {open_now*100:.2f} them {here_them*100:.2f} "
+                      f"v {v*100:.2f}", file=sys.stderr)
             if best_turn is None or v > best_turn[0]:          # (the best way round is the turn he'd make)
-                best_turn = (v, "turn", _turn_name(way), (ca + 3.0 * math.cos(r), cl + 3.0 * math.sin(r)), 1 - lose)
+                best_turn = (v, "turn", _turn_name(rel), (ca + 3.0 * math.cos(r), cl + 3.0 * math.sin(r)), 1 - lose)
         if best_turn is not None:
             opts.append(best_turn)
 
