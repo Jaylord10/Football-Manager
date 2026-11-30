@@ -393,6 +393,9 @@ BEATEN_M = 2.5             # m: a defender this close behind the runner (and on 
 
 LEAD_AHEAD = (3.0, 5.0, 7.0)   # m in front of him the ball could go (towards their goal)...
 LEAD_SIDE = (0.0, -2.0, 2.0)   # ...and m either side
+LEAD_BACK = 12.0            # m: a team-mate up to this far behind the ball can still have it played into his path, if
+                            # he's facing that way (within 70 deg) - a striker laying it into a midfielder's run (30 Nov, Jay, moment 94: "what about a leading
+                            # pass to the LM?")
 LEAD_SPACE = 4.0               # m: nobody of theirs this close to the spot - "a little bit of space"
 LEAD_RANGE = (8.0, 35.0)       # m: how far the pass is
 LEAD_REACT = 0.3               # s: he sees it coming and sets off
@@ -418,8 +421,10 @@ def _leading(carrier, teammates, opponents, opps, ca, cl, passing, pressed):
         if m.role == "GK":
             continue
         ma, ml = to_frame(carrier.team, m.pos)
-        if ma > last - 5.0 or ma < ca - 5.0:          # (up on their line: a ball in behind; behind the ball: no)
+        if ma > last - 5.0 or ma < ca - LEAD_BACK:    # (up on their line: a ball in behind; well behind the ball: no)
             continue
+        if ma < ca - 5.0 and _angle_from_facing(carrier, m) > OPEN_ARC - 30.0:
+            continue                                  # (behind the ball: only if he's facing that way already)
         best = None
         for ahead, side in [(x, y) for x in LEAD_AHEAD for y in LEAD_SIDE]:
             pa, pl = ma + ahead, ml + side
