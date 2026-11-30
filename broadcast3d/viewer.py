@@ -859,6 +859,32 @@ class Viewer(ShowBase):
             root.setPos(min(0.97, self.getAspectRatio() - 0.56), 0, 0.0)
         return root
 
+    def _kickoff_clap(self, i, fr, k):
+        """(30 Nov, list item 30) Waiting for a kick-off, standing in his place: at the start of a half the captain
+        and about one in four of each side clap their hands together ("come on, lads"); after a goal, the side that
+        let it in (they kick off) - the captain and one in three - clap to rally.  Not the man taking it."""
+        r = fr.get("r")
+        if not r or r[0] != "kick_off" or i == r[1] or not fr["p"][i][6]:
+            return False
+        F = self.m["frames"]
+        st = self.__dict__.setdefault("_ko_start", {})
+        if k not in st:                                                  # (where this kick-off's wait began)
+            k0 = k
+            while k0 > 0 and k - k0 < 400 and (F[k0 - 1].get("r") or [None])[0] == "kick_off":
+                k0 -= 1
+            st[k] = k0
+        k0 = st[k]
+        if k - k0 > 75:                                                  # (the first 2.5 s of the wait)
+            return False
+        team = 0 if i < 11 else 1
+        cap = self._captain(self.m, team) + 11 * team
+        back = F[max(0, k0 - 1200)]["s"]                                 # (the score 40 s before: changed = a goal)
+        if back != fr["s"]:
+            if (r[1] < 11) != (i < 11):                                  # (the side that scored has had its fun)
+                return False
+            return i == cap or (i * 5 + k0) % 3 == 0
+        return i == cap or (i * 7 + k0) % 4 == 0
+
     def _captain(self, match, team):
         """Who wears the armband (the recording doesn't say): a centre-back, else a central midfielder."""
         names = match.get("names", [])[team * 11: team * 11 + 11]
@@ -1156,6 +1182,8 @@ class Viewer(ShowBase):
             p.force_stand = ("knees" if r_ and r_[0] != "kick_off" and (fr.get("m") or 0) >= LATE_KNEES_FROM  #  stand
                              and i != r_[1] and not getattr(p, "keeper", False) and (i * 5) % 4 == 0      #  hands
                              and math.hypot(wx - rbx, wy - rby) > 12.0 else None)                   #  on knees)
+            if p.force_stand is None and r_ and r_[0] == "kick_off" and sp < 8.0 and self._kickoff_clap(i, fr, k):
+                p.force_stand = "geeup"                                          # (30 Nov: geeing each other up)
             p.wide = fr["o"] == i and sp > 55                                    # (on the ball at speed)
             o_ = fr["o"]                                                         # (defending close to the ball in
             p.defending = (not fr.get("r") and o_ >= 0 and (o_ < 11) != (i < 11)  #  open play: side-steps and

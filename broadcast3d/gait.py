@@ -995,6 +995,16 @@ def clap(u):
              "elbow_l": 82, "out_r": -10, "out_l": -10, "nod": -8}, {})
 
 
+def geeup(u):
+    """(30 Nov) Geeing each other up before a kick-off: hands apart, then brought sharply together in front of his
+    chest (from the throw-in's two-handed hold, the hands closed right in) - two claps a second - a nod with each."""
+    c = 0.5 + 0.5 * math.cos(4 * math.pi * u)                      # (1 = hands together)
+    snap = c ** 3
+    return ({"abs": 1, "arm_r": 22, "arm_l": 22, "across_r": 14 + 30 * snap, "across_l": 14 + 30 * snap,
+             "elbow_r": 88 + 10 * snap, "elbow_l": 88 + 10 * snap, "out_r": -6 - 6 * snap, "out_l": -6 - 6 * snap,
+             "nod": -2 + 8 * snap, "lean": 2 * snap}, {})
+
+
 def hips(u):
     """Hands on hips, head down (the other side, after a goal)."""
     b = math.sin(2 * math.pi * u)
@@ -1183,7 +1193,7 @@ def run_wide(u):
 
 LOOPS = {"backwalk": (backwalk, 30, "idle"), "cross": (cross, 30, "idle"), "cross_m": (cross_m, 30, "idle"), "run_call": (run_call, 15, "run"), "run_point": (run_point, 15, "run"), "run_wide": (run_wide, 15, "run"), "shuffle": (shuffle, 30, "idle"), "shuffle_m": (shuffle_m, 30, "idle"),
          "backpedal": (backpedal, 30, "idle"), "turnstep": (turnstep, 30, "idle"),
-         "shift": (shift, 240, "idle"), "rest": (rest, 240, "idle"), "sit": (sit, 90, "idle"), "cheer": (cheer, 30, "idle"), "clap": (clap, 30, "idle"), "hips": (hips, 60, "idle"), "knees": (knees, 60, "idle"),
+         "shift": (shift, 240, "idle"), "rest": (rest, 240, "idle"), "sit": (sit, 90, "idle"), "cheer": (cheer, 30, "idle"), "clap": (clap, 30, "idle"), "geeup": (geeup, 30, "idle"), "hips": (hips, 60, "idle"), "knees": (knees, 60, "idle"),
          "walk_sad": (walk_sad, 30, "idle"), "run_arms": (run_arms, 15, "run"), "run_sky": (run_sky, 15, "run"),
          "run_fist": (run_fist, 15, "run")}
 

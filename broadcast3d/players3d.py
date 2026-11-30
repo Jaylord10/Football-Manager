@@ -250,7 +250,7 @@ def _speed_weights(s):
     return {SPEEDS[-1][0]: 1.0}
 
 
-POSES = ("knees", "hips", "cheer", "clap", "sit")   # (standing poses that ease in and out: see _ease_poses)
+POSES = ("knees", "hips", "cheer", "clap", "sit", "geeup")   # (standing poses that ease in and out: see _ease_poses)
 POSE_RATE = 3.0                                    # (per second)
 
 

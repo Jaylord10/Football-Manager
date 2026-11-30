@@ -58,9 +58,17 @@ Jay's list: Claude Doc "3D animations to work on" (https://claude.ai/artifact/Eb
   make far more - worth a look another day, but that's the match, not the picture).  Checked: strips of the slice
   and a headed clearance at a corner from the recorded match; a pose sheet against the ordinary header and kick.
 
+- 30 Before a kick-off (30 Nov): in the ~3 s wait, standing in his place, the captain and about one in four of each
+  side clap their hands together at chest height ("come on, lads" - a new "geeup" loop, two claps a second, a nod
+  with each; the old applause clap is left alone).  After a goal, only the side that let it in (they kick off): the
+  captain and one in three, to rally.  Not the man taking it.  A real huddle or high-fives can't be done inside the
+  engine's kick-off wait (the two men on the ball stand 6.5 m apart and the 3D view mustn't move anyone): it would
+  need a little pre-match scene before the first whistle - Jay to decide.  Checked: a strip of the home captain at
+  the second-half kick-off (both bodies), hands meeting in the close-ups.
+
 ## In progress
 
 ## Left (harder, or the match engine doesn't do them yet)
 - 27 A diving header: the match engine never heads a ball below 1.3 m, so it would never show.
 - 29 A physio running on: a new figure walking on and off; the engine's injuries don't stop play for treatment.
-- 30 A huddle / high-fives before kick-off: not started.
+- 30 (the rest) A proper team huddle before the first whistle: a new little scene before kick-off - ask Jay.
