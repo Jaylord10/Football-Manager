@@ -37,7 +37,12 @@ from config.constants import M_TO_PX, WIDTH, HEIGHT
 # ---------------------------------------------------------------------------
 # TUNING
 # ---------------------------------------------------------------------------
-TOP_SPEED_RANGE   = (7.5, 10.5)  # m/s for Top Speed 1 -> 20
+TOP_SPEED_RANGE   = (7.5, 10.5)  # m/s for Top Speed 1 -> 20 (the straight line up to SPEED_KNEE)...
+SPEED_KNEE        = 15.0         # ...and above Top Speed 15 it rises more gently, to SPEED_TOP at 20.  30 Nov, Jay: "do we
+SPEED_TOP         = 10.2         # have too many speed merchants?" - on the straight line 29 of our Premier Division
+                                 # outfielders could reach 36.1 km/h+ and the quickest 37.5; in the real Premier League
+                                 # (2025/26, Premier League data via SI) the 10th fastest was 36.11 km/h and the fastest
+                                 # 36.74.  Now: 10 of ours reach 36.1, the quickest 36.5, the average unchanged (33.7)
 
 ACCEL_BASE        = 3.5          # m/s^2 forward acceleration from a standstill...
 ACCEL_PER_POINT   = 0.20         # ...plus this per Acceleration point (13 -> 5.9)
@@ -114,6 +119,15 @@ import core.orientation as _orientation
 CONTACT_XS = None    # (all_players, their current x) - set by the match engine while it moves everyone
 
 
+def speed_for_rating(ts):
+    """Flat-out m/s for Top Speed ts (1-20)."""
+    lo, hi = TOP_SPEED_RANGE
+    if ts <= SPEED_KNEE:
+        return lo + (ts - 1) / 19.0 * (hi - lo)
+    knee = lo + (SPEED_KNEE - 1) / 19.0 * (hi - lo)
+    return knee + (ts - SPEED_KNEE) * (SPEED_TOP - knee) / (20.0 - SPEED_KNEE)
+
+
 def top_speed_ms(player):
     # Asked for over a million times a match: remembered until his sprint
     # energy or stamina changes (the only things it depends on besides Top Speed)
@@ -122,9 +136,7 @@ def top_speed_ms(player):
     c = player.__dict__.get("_ts_cache")
     if c is not None and c[0] == e and c[1] == s:
         return c[2]
-    ts = _stat(player, "Top Speed")
-    lo, hi = TOP_SPEED_RANGE
-    speed = lo + (ts - 1) / 19.0 * (hi - lo)
+    speed = speed_for_rating(_stat(player, "Top Speed"))
     v = speed * _fatigue.speed_factor(player)     # tired / gassed players are slower
     player.__dict__["_ts_cache"] = (e, s, v)
     return v
