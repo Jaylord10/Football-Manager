@@ -49,6 +49,17 @@ def ricochet_mark(e, fr, seen):
             fr["rc"] = [kind or rc.get("kind", "block"), everyone.index(rc["player"])]
 
 
+def clear_mark(e, fr, seen):
+    """A clearance since the last frame (ai/clearance.py / gameplay/aerial.py ball.last_clearance): fr["cl"] =
+    [sliced, headed, player] - 1/0 each (for the 3D view's sliced clearances and defensive headers, 30 Nov)."""
+    b = e.ball
+    everyone = e.team0 + e.team1
+    cl = getattr(b, "last_clearance", None)
+    if cl and cl.get("time") not in seen and cl.get("player") in everyone:
+        seen.add(cl["time"])
+        fr["cl"] = [int(bool(cl.get("sliced"))), int(bool(cl.get("headed"))), everyone.index(cl["player"])]
+
+
 def frame_from_engine(e):
     """One frame of the match as the 3D view reads it (the same as record.py writes)."""
     b = e.ball
@@ -86,6 +97,7 @@ def frame_from_engine(e):
         fr["gf"] = fr["o"]                                                         # (a keeper with it at his feet)
     ricochet_mark(e, fr, e.__dict__.setdefault("_3d_rc_seen", set()))
     save_mark(e, fr, e.__dict__.setdefault("_3d_sv_seen", set()))
+    clear_mark(e, fr, e.__dict__.setdefault("_3d_cl_seen", set()))
     if b.owner in everyone and getattr(b.owner, "_touch_clean", True) is False:   # (a heavy first touch)
         fr["ht"] = everyone.index(b.owner)
     return fr

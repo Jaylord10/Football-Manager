@@ -400,6 +400,47 @@ ACTIONS = {
                (0.30, {"hip_r": 35, "knee_r": 55, "ankle_r": 20, "hip_l": 30, "knee_l": 50, "ankle_l": 18,
                        "lean": 12, "out_l": 30, "out_r": 30, "arm_l": 10, "arm_r": 10, "elbow_l": 40, "elbow_r": 40}),
                (0.50, N)],
+    # (30 Nov) A defensive header, clearing it: not the attacker's nod down at goal - he attacks the ball, a higher
+    # leap off both feet with the arms flung up hard (they add ~10% to the jump), back arched further, and the
+    # whole trunk whipped forward and UP through the bottom of the ball to send it high and far; the neck kept
+    # stiff, eyes open (coaching: "through the ball, not down on it").  Lands wide, knees bent, arms out.
+    "clearheader": [(-0.42, N),
+                    (-0.30, {"hip_r": 46, "knee_r": 80, "ankle_r": 28, "hip_l": 46, "knee_l": 80, "ankle_l": 28,
+                             "lean": 18, "out_l": 10, "out_r": 10, "arm_l": -45, "arm_r": -45, "elbow_l": 25,
+                             "elbow_r": 25}),
+                    (-0.12, {"lean": -22, "chest": -12, "nod": -22, "out_l": 70, "out_r": 70, "arm_l": 60,
+                             "arm_r": 60, "elbow_l": 70, "elbow_r": 70, "hip_r": -10, "knee_r": 85, "hip_l": 4,
+                             "knee_l": 70, "ankle_r": -28, "ankle_l": -28}),
+                    (0.00, {"lean": 10, "chest": 6, "nod": 6, "out_l": 50, "out_r": 50, "arm_l": -5, "arm_r": -5,
+                            "elbow_l": 70, "elbow_r": 70, "hip_r": 28, "knee_r": 40, "hip_l": 22, "knee_l": 36,
+                            "ankle_r": -15, "ankle_l": -15}),
+                    (0.12, {"lean": 20, "chest": 8, "nod": 12, "out_l": 45, "out_r": 45, "arm_l": -20, "arm_r": -20,
+                            "elbow_l": 50, "elbow_r": 50, "hip_r": 30, "knee_r": 42, "hip_l": 26, "knee_l": 40}),
+                    (0.34, {"hip_r": 40, "knee_r": 62, "ankle_r": 22, "hip_l": 36, "knee_l": 58, "ankle_l": 20,
+                            "hipout_r": 8, "hipout_l": 8, "lean": 14, "out_l": 40, "out_r": 40, "arm_l": 10,
+                            "arm_r": 10, "elbow_l": 40, "elbow_r": 40}),
+                    (0.56, N)],
+    # (30 Nov) A sliced clearance: hurried, someone on him - a short backswing, the foot not locked and coming
+    # across the ball late, so it's struck off the outside of the boot (toes turned in) and skews off the side;
+    # the leg carries on across his body, he leans back and falls away, an arm flung out, and his shoulders turn
+    # to watch where it's gone.  (Left foot: the mirror.)
+    "slice": [(-0.26, N),
+              (-0.14, {"hip_l": 26, "knee_l": 16, "ankle_l": 8, "hip_r": -12, "knee_r": 62, "ankle_r": -10,
+                       "turn": -8, "lean": 2, "out_l": 40, "arm_l": 15, "elbow_l": 30, "out_r": 22,
+                       "arm_r": -15, "elbow_r": 25}),
+              (-0.05, {"hip_r": -16, "knee_r": 80, "ankle_r": -12, "toein_r": 14, "hip_l": 14, "knee_l": 32,
+                       "turn": -12, "twist": -4, "lean": -2, "tilt": -4, "out_l": 55, "arm_l": 15, "elbow_l": 30,
+                       "out_r": 25, "arm_r": -20, "elbow_r": 25}),
+              (0.00, {"hip_r": 22, "knee_r": 30, "ankle_r": -8, "toein_r": 30, "hipout_r": -14, "hip_l": 8,
+                      "knee_l": 34, "turn": 14, "twist": 10, "lean": -8, "tilt": -8, "side": -5, "out_l": 62,
+                      "arm_l": 25, "elbow_l": 20, "out_r": 35, "arm_r": -20, "elbow_r": 20}),
+              (0.12, {"hip_r": 40, "knee_r": 18, "ankle_r": -5, "toein_r": 26, "hipout_r": -28, "hip_l": 4,
+                      "knee_l": 30, "turn": 28, "twist": 18, "lean": -12, "tilt": -10, "side": -6, "out_l": 70,
+                      "arm_l": 40, "elbow_l": 20, "out_r": 40, "arm_r": -10, "elbow_r": 30}),
+              (0.30, {"hip_r": 10, "knee_r": 30, "hipout_r": -10, "hip_l": 2, "knee_l": 26, "turn": 18,
+                      "twist": 30, "lean": -6, "tilt": -4, "out_l": 50, "arm_l": 25, "elbow_l": 30, "out_r": 30,
+                      "elbow_r": 30}),
+              (0.55, N)],
     # Going up for it with the man who wins the header: the same leap, arms up, no ball.
     "contest": [(-0.40, N),
                (-0.28, {"hip_r": 40, "knee_r": 70, "ankle_r": 25, "hip_l": 40, "knee_l": 70, "ankle_l": 25,
@@ -1408,7 +1449,7 @@ def _make(actor):
         if name in ("dive", "recover", "kick", "shot", "touch", "tackle", "punt", "cut", "brake", "slide", "shield", "boxmark", "fouled",
                     "pass", "sidepass", "loft", "flick", "backheel", "hurt", "stumble", "volley", "thigh", "stepover", "dragback",
                     "finish", "dink", "legblock", "poke", "flinch", "opentouch", "backtouch", "layoff",
-                    "heavytouch", "dropstep", "dropshoulder"):
+                    "heavytouch", "dropstep", "dropshoulder", "slice"):
             variants.append((name + "_m", [(t, mirror(p) if isinstance(p, dict) else p) for t, p in keys]))
         for vn, vk in variants:
             fn, t0, t1 = action_pose(vk)

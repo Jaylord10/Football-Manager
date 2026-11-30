@@ -824,7 +824,7 @@ class Viewer(ShowBase):
         alias = {k: "kick" for k in KICKS}
         alias["hurt"] = "fouled"
         alias["finish"] = alias["dink"] = "shot"
-        alias["flickhead"] = "header"
+        alias["flickhead"] = alias["clearheader"] = "header"
         alias["volley"] = "kick"
         for i, l in self.events.by_player.items():
             for ke, kind in l:
@@ -2793,7 +2793,7 @@ class Events:
             "smother": 6, "finish": 4, "dink": 4, "legblock": 4, "bodyblock": 4, "poke": 3, "flinch": 1,
             "opentouch": 1, "backtouch": 1, "layoff": 2, "heavytouch": 1,
             "parry": 7, "tipover": 7, "punch": 7, "claim": 7, "dropstep": 1, "frustrated": 1,
-            "dropshoulder": 1, "helpup": 1, "clearheader": 3}
+            "dropshoulder": 1, "helpup": 1, "clearheader": 4, "slice": 3}
 
     def add(self, i, k, kind):
         l = self.by_player.setdefault(i, [])
@@ -2823,7 +2823,7 @@ class Events:
         return self.var.get(self.last) if self.last and self.last[0] == i else None
 
 
-KICKS = ("kick", "pass", "sidepass", "loft", "flick", "backheel")
+KICKS = ("kick", "pass", "sidepass", "loft", "flick", "backheel", "slice")
 TOUCHES = ("touch", "opentouch", "backtouch", "heavytouch")      # (the first touch, however he took it)
 TOUCH_OPEN_WIDE = 22.0   # m from the middle: a ball played forward to a man this wide - he takes it side-on (opentouch)
 TOUCH_FORWARD = 0.4      # (the ball travelling up the pitch: its direction against the way his team attacks, cos > this)
@@ -3115,6 +3115,15 @@ def find_events(F, keepers=(0, 11), ev=None, lo=0):
                         and _m.hypot(p[0] - bx, p[1] - by) / 10.0 < CLAIM_CROWD)
             if crowd >= 1:
                 ev.add(g, k, "claim")
+    for k in range(max(2, lo), len(F) - 4):                                  # (30 Nov) a clearance, as the engine
+        cl = F[k].get("cl")                                                  #  says it went: sliced off the side of
+        if not cl or not (0 <= cl[2] < len(F[k]["p"])) or cl[2] in keepers:  #  the foot, or headed away with power
+            continue
+        j = cl[2]
+        if cl[1]:
+            ev.add(j, k, "clearheader")
+        elif cl[0] and F[k]["b"][2] / 10.0 <= 1.3:
+            ev.add(j, k, "slice")
     for k in range(max(2, lo), len(F) - 1):                                  # a dink looping over a keeper: he
         if F[k]["o"] >= 0 or "r" in F[k]:                                    #  stretches up for it
             continue

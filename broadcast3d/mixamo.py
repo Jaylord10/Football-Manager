@@ -60,6 +60,8 @@ CLIPS = {("kick", False): "kick_soccerball_2", ("pass", False): "kick_soccerball
          ("finish", False): "strike_foward_jog", ("finish", True): "strike_foward_jog",
          ("dink", False): "Chip", ("dink", True): "Chip", ("loft", False): "Chip", ("loft", True): "Chip",
          ("header", False): "header_soccerball", ("header", True): "header_soccerball",
+         ("clearheader", False): "header_soccerball", ("clearheader", True): "header_soccerball",   # (30 Nov:
+         #  a defensive header - always the full leap, never the standing nod)
          ("throwin", False): "throw_in", ("throwin", True): "throw_in",
          ("gkthrow", False): "goalkeeper_overhand_throw", ("gkthrow", True): "goalkeeper_overhand_throw",
          ("punt", False): "goalkeeper_drop_kick", ("punt", True): "goalkeeper_drop_kick"}

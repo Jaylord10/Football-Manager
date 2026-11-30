@@ -24,8 +24,8 @@ secs = float(sys.argv[1]) if len(sys.argv) > 1 else 120
 frames = []
 n = 0
 sys.path.insert(0, HERE)
-from live import ricochet_mark, save_mark
-rc_seen, sv_seen = set(), set()
+from live import ricochet_mark, save_mark, clear_mark
+rc_seen, sv_seen, cl_seen = set(), set(), set()
 with contextlib.redirect_stdout(io.StringIO()):
     while n < secs * 60 and e.match_state != "full_time":
         e.step(1 / 60); n += 1
@@ -66,6 +66,7 @@ with contextlib.redirect_stdout(io.StringIO()):
             fr["adv"] = adv["team"]
         ricochet_mark(e, fr, rc_seen)                                               # (blocks, glances, toe-pokes)
         save_mark(e, fr, sv_seen)                                                   # (a keeper's save)
+        clear_mark(e, fr, cl_seen)                                                  # (a clearance: sliced? headed?)
         if b.owner in everyone and getattr(b.owner, "_touch_clean", True) is False:   # (a heavy first touch)
             fr["ht"] = everyone.index(b.owner)
         frames.append(fr)

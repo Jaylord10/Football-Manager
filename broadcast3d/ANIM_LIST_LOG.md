@@ -48,11 +48,19 @@ Jay's list: Claude Doc "3D animations to work on" (https://claude.ai/artifact/Eb
 - 28 Helping a fouled team-mate up: the nearest team-mate within 4 m as he's getting up bends over him, a hand
   reaching down, then pulls up.  Checked: a strip from a recorded match.
 
+- 25 A sliced clearance, and 26 a defensive header (30 Nov).  The recorder notes each clearance as the engine made it
+  (its own ball.last_clearance - kicked or headed, sliced or clean: fr["cl"] = [sliced, headed, player]; read only).
+  A sliced kicked one is "slice": a short hurried backswing, the foot coming across the ball late off the outside of
+  the boot, the leg carrying on across him, leaning back and falling away, an arm flung out.  A headed clearance is
+  "clearheader": a deeper crouch, a bigger arch and a higher leap (0.46 m, not 0.40), driving up through the ball
+  rather than nodding it down; the motion-capture men always use their full jumping header for it (never the
+  standing one).  In a full recorded match: 3 clearances - 1 sliced, 2 headed (the engine's own rate; real teams
+  make far more - worth a look another day, but that's the match, not the picture).  Checked: strips of the slice
+  and a headed clearance at a corner from the recorded match; a pose sheet against the ordinary header and kick.
+
 ## In progress
 
 ## Left (harder, or the match engine doesn't do them yet)
-- 25 A sliced clearance: needs telling a clearance under pressure from a pass - doable, not done.
-- 26 A defensive header: the Mixamo men already use the motion-capture header; a hand-made one would look worse.
 - 27 A diving header: the match engine never heads a ball below 1.3 m, so it would never show.
 - 29 A physio running on: a new figure walking on and off; the engine's injuries don't stop play for treatment.
 - 30 A huddle / high-fives before kick-off: not started.
