@@ -41,7 +41,10 @@ class Mech:
 
 data = json.load(open(os.path.join(eng, "data", "decide", "jay_moments.json")))
 res = []
+only = [x for x in os.environ.get("FM_ONLY", "").split(",") if x]     # (just these moments: FM_ONLY="moment 74,moment 75")
 for m in data["moments"]:
+    if only and not any(x + ":" in m["name"] or m["name"].startswith(x) for x in only):
+        continue
     me = P(0, m["a"], m["l"], m["role"], m.get("facing"))
     me.attributes = dict(m.get("attributes", {}))
     mates = [P(0, a, l, r) for a, l, r in m["mates"]]

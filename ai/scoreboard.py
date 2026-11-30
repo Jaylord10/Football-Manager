@@ -93,6 +93,9 @@ ACROSS_MARKER = (3.0, 1.0)  # a man within 3 m of the runner and not at least 1 
                             # hasn't got goal-side of his man...
 ACROSS_LEVEL = 0.5          # ...so the man can attack the ball too: x this on the chance (27 Nov, Jay: "ST2's surrounded,
                             # the ball would have to beat 2 men" - vs moment 23, "both beyond their markers")
+ACROSS_LOFTED = (32.0, 0.04, 0.6)  # a ball across the box he has to loft over a man, longer than 32 m: -4% a metre on
+                            # the chance (down to x0.6) - it hangs in the air, so the defence can adjust (30 Nov, Jay,
+                            # moment 74: a 36 m ball to the far side, "the ball to ST1 should just edge it")
 FIRST_TIME_FINISH = 0.85   # x a shot's chance when he has to hit it first time
 THIRD = 110.0 / 3
 SPACE_FULL = 1.5           # s he'd have before anyone gets to him, for the full value
@@ -126,6 +129,11 @@ SANDWICH = (2.5, 0.6, 12.0)       # two of theirs within this (m) of him: his pa
                                   # (30 Nov, Jay, moment 69: "with the players around him the only option should be
                                   # shield or carry")
 BEHIND_DEG = 100.0                # a team-mate more than this far round from the way he's facing is "behind him"
+TURN_AWAY = (85.0, 20.0, 0.5)     # in midfield, with a man 3-8 m from him: a pass BACK to a team-mate more than 85 deg
+                                  # round from the way he's facing means turning round while the man closes - its odds
+                                  # come down, up to x0.5 by 105 deg (30 Nov, Jay, moment 75: "RM, RCM, RB, LCM and LM
+                                  # should barely be options, he's facing past them the other way").  Not in his own
+                                  # third or theirs: there Jay's happy with the ball back / across (moments 33, thinking_2)
 TAKE_ON_MIN = (0.65, 0.52, 0.50)    # he only thinks about taking a man on with at least this chance of beating him -
                                   # in our third / midfield / their third (27 Nov, Jay: outside their third only if he's
                                   # exceptional)
@@ -616,6 +624,8 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
                                    #  69; a short lay-off he still can - moment 13)
         if lane < LOFTED_PASS[2]:
             p = _clamp(p * (LOFTED_PASS[0] + LOFTED_PASS[1] * (passing - 10)), 0.03, 0.97)
+        if PRESSED_M <= near_d < LOOKED_ROUND and ma < ca and THIRD < ca < 2 * THIRD:
+            p *= 1.0 - TURN_AWAY[2] * _clamp((_angle_from_facing(carrier, m) - TURN_AWAY[0]) / TURN_AWAY[1], 0.0, 1.0)
         # (he takes it facing the ball - to play on forward he has to turn first, and a man near him gets to him
         #  meanwhile: 28 Nov, Jay - "he'd be facing the passer so would need to turn, at which point he'd have a
         #  defender on him")
@@ -961,7 +971,9 @@ def _across_box(carrier, teammates, opponents, opps, ca, cl, passing):
             crossing = _stat(carrier, "Crossing")
             if loft:
                 p = _clamp(0.25 + 0.3 * min(safety, 1.0) + 0.02 * (crossing - 10), 0.1, 0.75)
-                chance = 0.5 * (xg(pa, pl) + xg(pa, pl, header=True)) * FIRST_TIME_FINISH   # (volley or header)
+                chance = 0.5 * (xg(pa, pl) + xg(pa, pl, header=True)) * FIRST_TIME_FINISH
+                chance *= max(ACROSS_LOFTED[2], 1.0 - ACROSS_LOFTED[1] * max(0.0, d_m - ACROSS_LOFTED[0]))
+                #  (volley or header - and the defence has the time it's in the air to get across)
             else:
                 p = _clamp(0.45 + 0.3 * min(safety, 1.0) + 0.012 * (passing - 10), 0.2, 0.9)
                 chance = xg(pa, pl) * FIRST_TIME_FINISH
