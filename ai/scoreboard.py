@@ -351,6 +351,8 @@ LEAD_RANGE = (8.0, 35.0)       # m: how far the pass is
 LEAD_REACT = 0.3               # s: he sees it coming and sets off
 LEAD_BLOCK_W = 1.0             # m: a man right by him who could stick a leg out within this of its line - not on
                                # (Jay, moment 39: "there's a man on that side")
+LEAD_LOFT = 0.4                # elevation of a lead chipped over a man in the way...
+LEAD_LOFT_FROM = 12.0          # ...for one at least this long (shorter, there's no room to get it up and down)
 LEAD_EXTRA = 0.85              # x its chance against a pass to his feet: it has to be weighted right as well
 
 
@@ -393,24 +395,35 @@ def _leading(carrier, teammates, opponents, opps, ca, cl, passing, pressed):
             t_run = LEAD_REACT + (math.sqrt(2 * run / BEHIND_ACCEL) if run <= d_acc
                                  else t_top + (run - d_acc) / BEHIND_TOP)
             point = to_world(carrier.team, pa, pl)
+            lane, t = spot_value.lane_and_time(pa, pl, ca, cl, opps, L)
+            # along the ground if it gets through; if a man could cut that out, chipped over him (30 Nov, Jay: "can
+            # leading passes be lofted?  Otherwise one of these is getting cut out")
+            loft, safety = 0.0, None
             k_t = tp._K_GROUND ** t_run
             v_pass = L * tp._NEG_LN_K / (1.0 - k_t)
-            if v_pass > tp.MAX_PASS_SPEED:
-                continue
-            safety = _race_behind(carrier, point, v_pass, t_run, opponents, tp, runner=m)
+            if v_pass <= tp.MAX_PASS_SPEED and lane >= LOFTED_PASS[2]:
+                safety = _race_behind(carrier, point, v_pass, t_run, opponents, tp, runner=m)
+            if safety is None and L >= LEAD_LOFT_FROM:
+                k_air = 0.995 ** 60
+                v_air = L * -math.log(k_air) / (1.0 - k_air ** t_run)
+                if v_air <= 32.0:
+                    safety = _race_behind(carrier, point, v_air, t_run, opponents, tp, lofted=True, runner=m)
+                    if safety is not None:
+                        loft, v_pass = LEAD_LOFT, v_air
             if safety is None:
                 continue
-            lane, t = spot_value.lane_and_time(pa, pl, ca, cl, opps, L)
             per = PASS_SKILL[0] + PASS_SKILL[1] * max(0.0, L - PASS_SKILL[2])
-            p = _clamp((pass_odds(L, lane, t, pressed) + per * (passing - 10)) * LEAD_EXTRA
-                       * (0.85 + 0.15 * min(safety, 1.0)), 0.03, 0.95)
+            p = _clamp((pass_odds(L, max(lane, LOFTED_PASS[2]) if loft else lane, t, pressed)
+                        + per * (passing - 10)) * LEAD_EXTRA * (0.85 + 0.15 * min(safety, 1.0)), 0.03, 0.95)
+            if loft:                                    # (a chip, weighted for him to run onto: a passer's ball)
+                p = _clamp(p * (LOFTED_PASS[0] + LOFTED_PASS[1] * (passing - 10)), 0.03, 0.95)
             gain = p * space_value(pa, pl, opps, t_run, running_on=True)
             if p < HOPEFUL:
                 gain *= (p / HOPEFUL) ** 2
             v = gain - LOSS_WEIGHT * (1 - p) * xt_them(ca + 0.6 * (pa - ca), cl + 0.6 * (pl - cl))
             if best is None or v > best[0]:
                 plan = {"point": point, "speed_px": v_pass * M_TO_PX, "lead_time": t_run, "safety": safety,
-                        "value": v, "score": v, "runner": m, "elevation": 0.0, "lead": True}
+                        "value": v, "score": v, "runner": m, "elevation": loft, "lead": True}
                 best = (v, m, plan, p)
         if best:
             out.append(best)
