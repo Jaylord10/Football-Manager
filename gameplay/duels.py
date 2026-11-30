@@ -71,7 +71,11 @@ TACKLE_REACH       = 1.8    # m
 TACKLE_BASE        = 0.36   # chance to win the ball when tackler and dribbler are equal...
 TACKLE_PER_POINT   = 0.03   # ...plus this per point of Tackling over the carrier's Dribbling
 FROM_FRONT         = 0.15   # carrier coming straight at him
-FROM_BEHIND        = -0.45  # chasing from behind
+FROM_BEHIND        = -0.45  # chasing from behind (within ~30 deg of straight behind him)...
+FROM_SIDE          = -0.05  # ...level with him / on his shoulder: a shoulder-to-shoulder challenge (30 Nov, Jay: "the
+                            # defender catches him up but can't get around the side of him to challenge")
+SIDE_COMMIT        = 0.20   # a man on his shoulder can't stand off and jockey - he's beaten if he waits: his commit
+                            # threshold comes down this much
 BACK_TO_GOAL       = 0.12   # carrier facing his own goal / turning
 HEAVY_TOUCH        = 0.20   # carrier's first touch was heavy (ai/carrier.py): ball exposed...
 CLEAN_TOUCH        = -0.05  # ...or clean: he's already protecting it
@@ -173,7 +177,9 @@ def handle(team0, team1, ball, now):
                 continue
             p_win = tackle_chance(d, carrier, now)
             judged = p_win + random.gauss(0.0, MISJUDGE_SD * (20 - dec) / 19)
-            if judged >= _commit_threshold(d, carrier, defenders, now):
+            side_on = carrier.vel.length() > 3.0 * M_TO_PX and 0.0 < -front and -front <= 0.85
+            #  (he's alongside / on the shoulder of a man running away from him)
+            if judged >= _commit_threshold(d, carrier, defenders, now) - (SIDE_COMMIT if side_on else 0.0):
                 return _tackle(d, carrier, ball, now, p_win)
     return False, None
 
@@ -247,8 +253,10 @@ def tackle_chance(d, carrier, now):
     p = TACKLE_BASE + TACKLE_PER_POINT * gap
     if carrier.vel.length_squared() > (0.5 * M_TO_PX) ** 2:
         approach = (carrier.pos - d.pos).normalize().dot(carrier.vel.normalize())
-        if approach > 0.6:
+        if approach > 0.85:
             p += FROM_BEHIND
+        elif approach > 0.0:
+            p += FROM_SIDE
         elif approach < -0.4:
             p += FROM_FRONT
     attack_x = 1.0 if carrier.team == 0 else -1.0

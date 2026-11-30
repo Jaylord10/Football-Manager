@@ -47,6 +47,12 @@ BRAKE_PER_POINT   = 0.12         # ...plus per Agility point (13 -> 8.1)
 TURN_BASE         = 4.5          # m/s^2 sideways acceleration...
 TURN_PER_POINT    = 0.22         # ...plus per Agility point (13 -> 7.4, i.e. ~53 deg/s at 8 m/s)
 DRIBBLE_ACCEL     = 0.85         # acceleration multiplier with the ball at feet
+DRIBBLE_TOP       = (0.92, 0.96) # with the ball he's never faster than this share of his top speed (Dribbling 1 ->
+                                 # 20).  Real: top speed dribbling ~6% (4-8%) below sprinting, acceleration ~15% worse
+                                 # (Journal of Human Kinetics, "Effects of Dribbling Constraints on Sprint
+                                 # Acceleration Performance", 2025).  30 Nov, Jay: "how fast can a player dribble?
+                                 # faster than a slow player without the ball?" - it was up to 104% of his sprint
+CHASE_BACK        = True         # a presser who isn't goal-side of a man running away from him sprints flat out
 
 BALL_LINE_MARGIN  = 1.6          # m: a player on the ball keeps this far inside the lines
 ARRIVE_DECEL      = 3.5          # m/s^2 comfortable slowing when arriving at a target
@@ -133,11 +139,14 @@ def intent_speed_ms(player, dist_m):
     if state == "dribble":
         dribbling = _stat(player, "Dribbling")
         efficiency = 0.80 + (dribbling / 20.0) * 0.15
-        return top * efficiency * getattr(player, "_dribble_speed_mult", 1.0)
+        cap = DRIBBLE_TOP[0] + (DRIBBLE_TOP[1] - DRIBBLE_TOP[0]) * (dribbling - 1) / 19.0
+        return top * min(cap, efficiency * getattr(player, "_dribble_speed_mult", 1.0))
     if state == "shield":
         return top * getattr(player, "_dribble_speed_mult", 0.25)
     if state == "hold":
         return top * HOLD_SPEED
+    if state == "press" and CHASE_BACK and _chasing_back(player):
+        return top                       # (he's chasing a man running away from him - flat out)
     if state == "press":
         return top * min(1.0, PRESS_BASE + PRESS_PER_WR * _stat(player, "Work Rate")) * _fatigue.press_factor(player)
     if state == "walk":
@@ -152,6 +161,19 @@ def intent_speed_ms(player, dist_m):
         # Walk when nearly there, jog to reposition, run if far out of position
         return min(top * JOG_STATES[state], JOG_MIN_SPEED + JOG_PER_M * dist_m)
     return top * DEFAULT_SPEED
+
+
+def _chasing_back(player):
+    """Is he pressing a man on the ball who's running away from him (he's behind or level, not in front)?"""
+    import core.world as world
+    b = world.ball
+    car = getattr(b, "owner", None) if b is not None else None
+    if car is None or car.team == player.team or car.vel.length_squared() < (3.0 * M_TO_PX) ** 2:
+        return False
+    rel = car.pos - player.pos
+    if rel.length_squared() > (12.0 * M_TO_PX) ** 2 or rel.length_squared() < 1e-6:
+        return False
+    return rel.normalize().dot(car.vel.normalize()) > 0.0      # (he's running away from me)
 
 
 def urgency_pace(u, top):
@@ -221,6 +243,14 @@ def step(player, dt, all_players=None):
                 bv = b.vel
                 along = (bv.x * tx + bv.y * ty) / (tt_len * M_TO_PX)   # m/s, + = rolling his way
                 end_speed = max(0.0, RECEIVE_MATCH_SHARE * along)
+        elif player.state == "press":
+            # (closing down a man on the move, his spot moves with him: he only eases off to the man's own pace,
+            #  not to a standstill - 30 Nov, Jay: "they're stuck on his shoulder and can't break forward")
+            b = _world.ball
+            car = b.owner if b is not None else None
+            if car is not None and car.team != player.team:
+                along = (car.vel.x * tx + car.vel.y * ty) / (tt_len * M_TO_PX)
+                end_speed = max(0.0, along)
         arrive = sqrt(end_speed * end_speed + 2.0 * arrive_decel * max(0.0, dist_m - STOP_RADIUS))
         want = min(want, arrive)
         k = want * M_TO_PX
