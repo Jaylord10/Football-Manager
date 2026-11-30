@@ -160,6 +160,24 @@ def handle_possession_movement(team, opponents, ball, ball_owner, current_time=N
 
     shape = None          # the team's shape, worked out once when someone needs it
 
+    # A loose ball coming our way (or sat still) near several of us: only the nearest goes for it - the rest
+    # support (1 Dec, Jay: two team-mates chasing the same ball ended up on top of each other)
+    loose_chaser = None
+    if ball.owner is None and getattr(ball, "intended_target", None) not in team:
+        best = None
+        for p in team:
+            if p == ball_owner or p.role == "GK":
+                continue
+            to_me = p.pos - ball.pos
+            d = to_me.length()
+            if d >= 15 * M_TO_PX:
+                continue
+            if ball.vel.length_squared() > 0.1:
+                if to_me.length_squared() == 0 or ball.vel.normalize().dot(to_me.normalize()) <= 0.8:
+                    continue
+            if best is None or d < best:
+                best, loose_chaser = d, p
+
     for player in team:
         if player == ball_owner or player.role == "GK":
             continue
@@ -182,14 +200,8 @@ def handle_possession_movement(team, opponents, ball, ball_owner, current_time=N
         is_receiving = False
         if getattr(ball, 'intended_target', None) == player:
             is_receiving = True
-        elif ball.owner is None and (ball.pos - player.pos).length() < 15 * M_TO_PX:
-            to_me = player.pos - ball.pos
-            if ball.vel.length_squared() > 0.1 and to_me.length_squared() > 0:
-                angle = ball.vel.normalize().dot(to_me.normalize())
-                if angle > 0.8:
-                    is_receiving = True
-            elif ball.vel.length_squared() <= 0.1:
-                is_receiving = True
+        elif ball.owner is None and player is loose_chaser:
+            is_receiving = True
 
         if is_receiving:
             # Run to the earliest point on the ball's path he can actually

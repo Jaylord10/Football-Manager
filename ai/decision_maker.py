@@ -280,6 +280,11 @@ class AIDecisionMaker:
                 _run_rl_agent(rl_p, ball, team, opponents,
                               ball_cell, current_time, mechanics)
 
+        # Two team-mates heading for the same bit of grass: spread them out (ai/spacing.py)
+        if not ball.is_dead:
+            import ai.spacing as spacing
+            spacing.update(team, ball)
+
         # 4. How urgently everyone moves to their spot (walk / jog / run / sprint)
         urgency.update_team(team, ball, team_has_possession,
                             current_time - self.poss_since[team_id], current_time)

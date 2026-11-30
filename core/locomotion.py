@@ -59,6 +59,8 @@ DRIBBLE_TOP       = (0.92, 0.96) # with the ball he's never faster than this sha
                                  # faster than a slow player without the ball?" - it was up to 104% of his sprint
 CHASE_BACK        = True         # a presser who isn't goal-side of a man running away from him sprints flat out
 
+MATE_ROOM         = 1.5          # m: a team-mate nearer than this, he eases away from him...
+MATE_PUSH         = 2.5          # ...at up to this many m/s (all of it when they're touching)
 BALL_LINE_MARGIN  = 1.6          # m: a player on the ball keeps this far inside the lines
 ARRIVE_DECEL      = 3.5          # m/s^2 comfortable slowing when arriving at a target
 STOP_RADIUS       = 0.25         # m: close enough - stand still
@@ -278,6 +280,24 @@ def step(player, dt, all_players=None):
     if has_ball:
         d = _respect_lines(player, Vector2(dx, dy))
         dx, dy = d.x, d.y
+    elif all_players and not staggered and player.state not in ("chase", "tackle", "intercept"):
+        # (1 Dec, Jay: "two team-mates on top of each other") A team-mate right next to him: he eases away from
+        # him, as players give each other room - running past each other, not through each other
+        r = MATE_ROOM * M_TO_PX
+        for o in all_players:
+            if o is player or o.team != player.team:
+                continue
+            ox = pos.x - o.pos.x
+            if ox > r or ox < -r:
+                continue
+            oy = pos.y - o.pos.y
+            if oy > r or oy < -r:
+                continue
+            dd = sqrt(ox * ox + oy * oy)
+            if 1e-6 < dd < r:
+                k = MATE_PUSH * M_TO_PX * (1.0 - dd / r) / dd
+                dx += ox * k
+                dy += oy * k
 
     # --- 2c. Body orientation: watching the ball he can only shuffle or
     # backpedal; to go faster he turns and runs (core/orientation.py) ---

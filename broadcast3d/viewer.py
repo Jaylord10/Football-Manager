@@ -1171,6 +1171,7 @@ class Viewer(ShowBase):
                 wx, wy, sp2, hb_kind = hb
                 sp = sp2 if sp2 is not None else sp
             wx, wy, fx, fy, sp, sp_pose = self._run_up(i, fr, wx, wy, fx, fy, sp, k, dt)   # (set pieces)
+            wx, wy = self._corner_tight(i, fr, wx, wy, dt)                       # (marking at a corner: tight)
             px, py = prev.get(i, (wx, wy))
             vel = ((wx - px) / max(dt, 1e-3), (wy - py) / max(dt, 1e-3))
             prev[i] = (wx, wy)
@@ -1211,6 +1212,10 @@ class Viewer(ShowBase):
                 wy = self._throw_spot(wy, t)                                # (feet on or behind the line)
             p.update(wx, wy, fx, -fy, sp, dt, act, vel=vel, ball=(rbx, rby))
             dv = fr["p"][i][7] if len(fr["p"][i]) > 7 else ""
+            if dv == "preparing" and getattr(p, "keeper", False) and self._saves_soon(i, k):
+                dv = "diving"                       # (1 Dec, Jay: "the keeper dives after the ball's gone" - the engine
+                                                    #  had him save it straight from getting set: he goes now, so he's
+                                                    #  at full stretch as it gets there, not standing up)
             if dv in ("diving", "down", "recover") and getattr(p, "keeper", False) \
                     and not (kind in SAVE_MOVES and not self._dived(i, k)):        # (a keeper's dive - not a save
                 self._keeper_dive(i, p, dv, k)                                  #  he made on his feet)
@@ -1487,15 +1492,16 @@ def _viewer_set_piece_cam(self, fr, bx, by, dt):
     holds it a moment after (the ball on its way), then cuts back to the gantry.  -> (pos, look at, fov) or None"""
     r = fr.get("r")
     st = getattr(self, "_sp", None)
-    if r and r[0] in ("free_kick", "corner") and not fr.get("c"):
-        if st is None or st["kind"] != r[0] or st.get("done"):
+    kind = {"corner_kick": "corner"}.get(r[0], r[0]) if r else None    # (1 Dec: the engine calls it "corner_kick" -
+    if kind in ("free_kick", "corner") and not fr.get("c"):           #  so this camera never came on for corners)
+        if st is None or st["kind"] != kind or st.get("done"):
             sx = 1 if bx > 0 else -1
             gx = sx * HX
-            if r[0] == "corner":
+            if kind == "corner":
                 sy = 1 if by > 0 else -1
                 st = {"kind": "corner", "t": 0.0, "after": 0.0,
-                      "pos": (sx * (HX - 1.5), sy * (HY - 1.5), 9.0), "look": (sx * (HX - 13.0), -sy * 2.0, 0.0),
-                      "fov": 40.0}
+                      "pos": (sx * (HX - 1.5), sy * (HY - 1.5), 9.0), "look": (sx * (HX - 8.0), -sy * 1.0, 0.0),
+                      "fov": 46.0}           # (1 Dec: the goal and the six-yard box in the picture, not cut off)
             else:
                 d = math.hypot(gx - bx, by)
                 if d > 32.0 or d < 9.0:
@@ -1747,6 +1753,26 @@ def _viewer_dribble(self, i, p, dt):
     if t > DRIBBLE_TOUCH - 0.16:
         t -= DRIBBLE_TOUCH
     return "touch", t
+
+
+DIVE_LEAD = 9            # frames (0.3 s): a keeper who goes from getting set straight to getting up again within this
+                         # long (the engine skipped his flight - a save made as he set himself) dives from here
+
+
+def _viewer_saves_soon(self, i, k):
+    """A keeper getting set ("preparing") who'll be getting up off the grass ("recover") within DIVE_LEAD frames,
+    without the engine having him dive first: he's diving now."""
+    F = self.m["frames"]
+    for k2 in range(k + 1, min(len(F), k + DIVE_LEAD + 1)):
+        q = F[k2]["p"][i]
+        dv = q[7] if len(q) > 7 else ""
+        if dv == "diving":
+            return False
+        if dv in ("recover", "down"):
+            return True
+        if dv != "preparing":
+            return False
+    return False
 
 
 def _viewer_keeper_dive(self, i, p, stage, k):
@@ -2102,6 +2128,7 @@ def _viewer_left_foot(self, i, p, kind, t, k):
     return side < -0.12 or (lefty and side < 0.12)
 
 
+TAIL_PACE = 2.0          # m/s: after a set piece, drawn and engine taker meet up no faster than this
 RUNUP = {"free_kick": 2.4, "corner_kick": 2.0, "penalty": 2.6, "goal_kick": 3.0}   # (m he steps back from it)
 
 
@@ -2131,9 +2158,10 @@ def _viewer_run_up(self, i, fr, wx, wy, fx, fy, sp, k, dt):
         return wx, wy, fx, fy, sp, pose
     if not r or r[1] != i or r[0] not in RUNUP:
         s = st.get(i)
-        if s is not None and s.get("off") is not None:                     # (just taken: ease the last bit)
-            s["tail"] = s.get("tail", 0.0) + dt
-            f = max(0.0, 1.0 - s["tail"] / 0.2)
+        if s is not None and s.get("off") is not None:                     # (just taken: ease the last bit -
+            s["tail"] = s.get("tail", 0.0) + dt                            #  no quicker than a walk, so a keeper
+            ease = max(0.2, math.hypot(*s["off"]) / TAIL_PACE)             #  the engine put a metre back after
+            f = max(0.0, 1.0 - s["tail"] / ease)                           #  his goal kick doesn't skip: 1 Dec)
             if f <= 0.0:
                 del st[i]
             else:
@@ -2291,6 +2319,46 @@ def _viewer_stepover(self, i, p, fr, fx, fy, k):
     return None, 0.0
 
 
+CORNER_PAIR = 2.8        # m: at a corner, a man this close to one of theirs (in the box, away from the ball) is on him...
+CORNER_TIGHT = 0.8       # m: ...drawn this close - touch-tight, as markers are at a corner (1 Dec, Jay: "the box
+                         # jostling" - the engine has the zonal men 1-2.5 m off, stood still, so few of them touched)
+CORNER_EASE = 1.2        # s: he edges in over about this long - and back out as it's taken
+
+
+def _viewer_corner_tight(self, i, fr, wx, wy, dt):
+    """Where to draw a man in the box while a corner's waiting to be taken: pulled in on the opponent nearest him
+    (if he's within CORNER_PAIR), half the gap each, so the pairs stand touching - jostling (the "boxmark" pose)."""
+    st = self.__dict__.setdefault("_ctight", {})
+    r = fr.get("r")
+    P = fr["p"]
+    want = None
+    if r and r[0] == "corner_kick" and P[i][6] and i not in (0, 11) and i != r[1]:
+        bx, by = to_world(fr["b"][0], fr["b"][1])
+        gx = HX if bx > 0 else -HX
+        px, py = to_world(P[i][0], P[i][1])
+        if abs(px - gx) < 18.0 and abs(py) < 22.0 and math.hypot(px - bx, py - by) > 6.0:
+            best, bj = 99.0, -1
+            for j in (range(12, 22) if i < 11 else range(1, 11)):
+                q = P[j]
+                if q[6] and j != r[1]:
+                    d = math.hypot(q[0] - P[i][0], q[1] - P[i][1]) / 10.0
+                    if d < best:
+                        best, bj = d, j
+            if bj >= 0 and best < CORNER_PAIR:
+                qx, qy = to_world(P[bj][0], P[bj][1])
+                pull = max(0.0, best - CORNER_TIGHT) / 2.0
+                want = ((qx - px) / best * pull, (qy - py) / best * pull)
+    cur = st.get(i, (0.0, 0.0))
+    tgt = want or (0.0, 0.0)
+    a = min(1.0, dt / CORNER_EASE * 3.0)
+    cur = (cur[0] + (tgt[0] - cur[0]) * a, cur[1] + (tgt[1] - cur[1]) * a)
+    if abs(cur[0]) + abs(cur[1]) < 1e-3:
+        st.pop(i, None)
+        return wx, wy
+    st[i] = cur
+    return wx + cur[0], wy + cur[1]
+
+
 def _viewer_contact(self, i, p, fr, wx, wy, fx, fy, sp, r):
     """Off the ball, close to an opponent: a defender near the man on the ball jockeys (low, side-on, not diving
     in); running shoulder to shoulder with a man, they lean into each other; chasing a man from just behind,
@@ -2314,7 +2382,8 @@ def _viewer_contact(self, i, p, fr, wx, wy, fx, fy, sp, r):
     dd = max(0.05, math.hypot(dx, dy))
     ahead = (dx * fx - dy * fy) / dd                                         # (fx, fy: engine facing, y down)
     ms, ms_q = sp / 10.0, q[4] / 10.0
-    if r and r[0] == "corner_kick" and best < 1.3 and ms < 2.5:              # (a corner: jostling in the box)
+    if r and r[0] == "corner_kick" and best < CORNER_PAIR and ms < 2.5:      # (a corner: jostling in the box - he's
+                                                                             #  drawn in on him: _corner_tight)
         bx, by = to_world(fr["b"][0], fr["b"][1])
         if math.hypot(wx - bx, wy - by) > 6.0:
             self._shield_left[i] = -(dx * fy + dy * fx) > 0                     # (his hand on the man: 27 Nov)
@@ -2789,6 +2858,8 @@ Viewer._gather = _viewer_gather
 Viewer._cam_tv = _viewer_cam_tv
 Viewer._set_piece_cam = _viewer_set_piece_cam
 Viewer._keeper_dive = _viewer_keeper_dive
+Viewer._saves_soon = _viewer_saves_soon
+Viewer._corner_tight = _viewer_corner_tight
 Viewer._smother = _viewer_smother
 Viewer._appeal = _viewer_appeal
 Viewer._adv_id = _viewer_adv_id
@@ -2838,6 +2909,8 @@ class Events:
         for (ke, kind) in self.by_player.get(i, ()):
             t = (k - ke) / self.fps
             lo, hi = gait.SPANS.get(kind, (-self.WINDOW, self.WINDOW))
+            if kind == "tackle":                                    # (a tackle that's a slide lasts as long as the
+                hi = max(hi, gait.SPANS.get("slide", (lo, hi))[1])  #  slide: down, sat up, up again - 1 Dec)
             down, bdown = kind in ("fouled", "hurt"), best is not None and best[0] in ("fouled", "hurt")
             if lo <= t <= hi and (best is None or down > bdown or (down == bdown and abs(t) < abs(best[1]))):
                 best = (kind, t)                                    # (a fall beats anything else at that moment)

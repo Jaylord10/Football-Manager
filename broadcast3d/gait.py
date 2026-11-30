@@ -515,12 +515,15 @@ ACTIONS = {
                (1.30, {"abs": 1, "lean": 8, "hip_r": 8, "knee_r": 10, "arm_r": 40, "out_r": 10, "elbow_r": 45,
                        "nod": 4}),
                (1.70, N)],
-    # A block tackle with the left: low, stretching the left leg across, arms out.
+    # A block tackle with the left: low, stretching the left leg across, the arms out a little for balance - bent,
+    # loose, the right one forward (1 Dec, Jay: "aeroplane arms" - they were held out nearly level and straight)
     "tackle": [(-0.30, N),
                (-0.06, {"hip_l": 55, "knee_l": 12, "ankle_l": 15, "hipout_l": 20, "hip_r": 30, "knee_r": 55, "ankle_r": 20,
-                        "lean": 18, "turn": -14, "out_l": 45, "out_r": 50, "arm_r": 20, "elbow_l": 30, "elbow_r": 30}),
+                        "lean": 18, "turn": -14, "out_l": 14, "out_r": 12, "arm_r": 12, "arm_l": 0, "elbow_l": 45,
+                        "elbow_r": 50}),
                (0.15, {"hip_l": 62, "knee_l": 8, "ankle_l": 10, "hipout_l": 22, "hip_r": 32, "knee_r": 60, "ankle_r": 22,
-                       "lean": 20, "turn": -16, "out_l": 50, "out_r": 55, "arm_r": 25, "elbow_l": 30, "elbow_r": 30}),
+                       "lean": 20, "turn": -16, "out_l": 16, "out_r": 14, "arm_r": 15, "arm_l": 0, "elbow_l": 45,
+                       "elbow_r": 50}),
                (0.45, N)],
     # A slide tackle (left leg): down on his right hip and thigh, the left leg out straight along the ground,
     # the right tucked under, trunk leaning back, the right arm back to the grass, the left out for balance;
@@ -645,11 +648,12 @@ ACTIONS = {
                    (1.30, {"abs": 1, "arm_r": 60, "arm_l": 10, "out_r": 30, "out_l": 20, "elbow_r": 20,
                            "elbow_l": 30, "nod": 10}),
                    (1.70, N)],
-    "stumble": [(-0.05, N),
-                (0.12, {"lean": 22, "pitch": 6, "hip_r": -12, "knee_r": 35, "hip_l": 32, "knee_l": 45, "out_r": 55,
-                        "out_l": 60, "arm_r": 25, "arm_l": -10, "elbow_r": 30, "elbow_l": 30, "nod": -12}),
-                (0.36, {"lean": 12, "hip_l": 40, "knee_l": 50, "hip_r": 4, "knee_r": 25, "out_r": 42, "out_l": 45,
-                        "arm_r": 10, "elbow_r": 30, "elbow_l": 30, "nod": -6}),
+    "stumble": [(-0.05, N),                    # (knocked off his stride: arms out to catch his balance - bent, not
+                                               #  held out level: 1 Dec, Jay, "aeroplane arms")
+                (0.12, {"lean": 22, "pitch": 6, "hip_r": -12, "knee_r": 35, "hip_l": 32, "knee_l": 45, "out_r": 20,
+                        "out_l": 22, "arm_r": 12, "arm_l": -8, "elbow_r": 45, "elbow_l": 45, "nod": -12}),
+                (0.36, {"lean": 12, "hip_l": 40, "knee_l": 50, "hip_r": 4, "knee_r": 25, "out_r": 14, "out_l": 15,
+                        "arm_r": 6, "elbow_r": 40, "elbow_l": 40, "nod": -6}),
                 (0.70, N)],
     # The man who gave the foul away: "I got the ball!" - both hands up, palms out, then a shrug.
     "innocent": [(-0.10, N),

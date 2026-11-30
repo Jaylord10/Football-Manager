@@ -521,7 +521,7 @@ class AnimPlayer:
         if kind == "tackle" and SLIDES and (self.sp > 4.0 or getattr(self, "sliding", False)) \
                 and self.seed % 3 == 0:                                     # (some players go to ground)
             kind = "slide"
-            self.sliding = t < 0.9
+            self.sliding = t < gait.SPANS.get("slide", (0.0, 0.9))[1]
         else:
             self.sliding = False
         name = kind + ("_m" if left and (kind + "_m") in gait.SPANS else "") if kind else None

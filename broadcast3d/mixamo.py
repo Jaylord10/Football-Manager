@@ -76,6 +76,12 @@ MOVE_CLIPS = ["goalkeeper_catch", "goalkeeper_catch_2", "goalkeeper_catch_4", "g
               "goalkeeper_body_block", "goalkeeper_body_block_2", "goalkeeper_miss", "soccer_tackle_2", "soccer_trip",
               "Fall_Flat", "standing_up", "Fallen_Idle", "kneeing_soccerball", "kneeing_soccerball_2",
               "stall_soccerball_2", "stall_soccerball_3", "header_soccerball_2", "soccer_penalty_kick", "Victory"]
+MOMENT_FIX = {"strike_foward_jog": 17, "kick_soccerball_2": 10}   # (1 Dec: the frame the boot meets the ball, where the build's guess was
+                           #  off - shots and hard passes swung through ~5 frames after the ball had gone, watched
+                           #  frame by frame)
+SLIDE_MOCAP = False        # (1 Dec, Jay: the pack's slide tackle flings an arm straight up and ends face down, pushing
+                           #  up like a press-up - he copies our own slide instead: down on his hip, an arm back to
+                           #  the grass, sat up and back on his feet)
 XFADE = 0.15               # s: one clip into the next (a fall, then getting up) over this long, each side
 CLIP_IN = 0.12             # s: at least this long for one of his moves to come in from nothing...
 CLIP_OUT = 0.25            # s: ...and to go out again (a dive ending as he gets up with the ball: no snap)
@@ -132,7 +138,7 @@ def info():
             dr = d["drift"]                                 # (across and forward - a diagonal jog goes both ways)
             dist = math.hypot(dr.get("0", 0.0), dr.get("2", 0.0)) / CM if dr else 0.0
             _info[nm] = {"dur": dur, "dist": dist, "speed": dist / dur, "frames": int(f1 - f0) + 1,
-                         "moment": d.get("moment")}
+                         "moment": MOMENT_FIX.get(nm, d.get("moment"))}
     return _info
 
 
@@ -608,7 +614,7 @@ class Mix:
             return one("goalkeeper_pass", 34, mirror=False)
         if base == "point" and self.keeper:
             return one("goalkeeper_directing_2", 100, mirror=False)
-        if base == "slide":
+        if base == "slide" and SLIDE_MOCAP:
             return one("soccer_tackle_2", 14)
         if base == "thigh":
             return one("kneeing_soccerball", 16, mirror=False) if left else one("kneeing_soccerball_2", 9, mirror=False)
