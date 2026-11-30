@@ -121,6 +121,10 @@ SEE_OUT_OF_CONE = (0.30, 0.035)   # chance he knows about a team-mate BEHIND him
                                   # point.  Anyone in front of him or to the side he always knows about (27 Nov, Jay:
                                   # the striker 10 m ahead was left off his list)
 LOOKED_ROUND = 8.0                # m: with nobody nearer than this he's had time to look round - he knows where everyone is
+SANDWICH = (2.5, 0.6, 12.0)       # two of theirs within this (m) of him: his passes longer than 12 m come off this
+                                  # share as often
+                                  # (30 Nov, Jay, moment 69: "with the players around him the only option should be
+                                  # shield or carry")
 BEHIND_DEG = 100.0                # a team-mate more than this far round from the way he's facing is "behind him"
 TAKE_ON_MIN = (0.65, 0.52, 0.50)    # he only thinks about taking a man on with at least this chance of beating him -
                                   # in our third / midfield / their third (27 Nov, Jay: outside their third only if he's
@@ -502,6 +506,7 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
     vision = _stat(carrier, "Vision", carrier.attributes.get("Decisions", 10))
     see_p = SEE_OUT_OF_CONE[0] + SEE_OUT_OF_CONE[1] * vision
     passing = _stat(carrier, "Passing")
+    sandwiched = sum(1 for oa, ol in opps if math.hypot(oa - ca, ol - cl) < SANDWICH[0]) >= 2
     for m in teammates_with_gk:
         ma, ml = to_frame(tid, m.pos)
         L = math.hypot(ma - ca, ml - cl)
@@ -520,6 +525,9 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
         lane, t = spot_value.lane_and_time(ma, ml, ca, cl, opps, L)
         per = PASS_SKILL[0] + PASS_SKILL[1] * max(0.0, L - PASS_SKILL[2])
         p = _clamp(pass_odds(L, lane, t, pressed) + per * (passing - 10), 0.03, 0.97)
+        if sandwiched and L > SANDWICH[2]:
+            p *= SANDWICH[1]       # (two men on him: he can't open up to hit it any distance - 30 Nov, Jay, moment
+                                   #  69; a short lay-off he still can - moment 13)
         if lane < LOFTED_PASS[2]:
             p = _clamp(p * (LOFTED_PASS[0] + LOFTED_PASS[1] * (passing - 10)), 0.03, 0.97)
         # (he takes it facing the ball - to play on forward he has to turn first, and a man near him gets to him
@@ -560,6 +568,20 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
     #     needs a ball just in front of them") -------------------------------------------------------------------
     for v, tgt, plan, p in _across_box(carrier, teammates, opponents, opps, ca, cl, passing):
         opts.append((v, "through", tgt, plan, p))
+
+    # (30 Nov, Jay - moment 65: "he's facing the wrong way for a through pass, and he has someone behind him";
+    #  moment 69: "it should be impossible, it's directly behind him".  The same rules as a pass to feet: with a man
+    #  on him he can't play it anywhere further round than PRESSED_NO_BACK, and one behind him he has to know about.)
+    keep = []
+    for o in opts:
+        if o[1] == "through" and o[3] is not None and o[3].get("point") is not None:
+            ang = _angle_to_point(carrier, Vector2(o[3]["point"]))
+            if pressed and ang > PRESSED_NO_BACK:
+                continue
+            if not picture and near_d < LOOKED_ROUND and ang > BEHIND_DEG and random.random() > see_p:
+                continue
+        keep.append(o)
+    opts = keep
 
     # --- cross ---------------------------------------------------------------
     try:
@@ -790,6 +812,14 @@ def _facing_vec(carrier):
     if f is None or f.length_squared() == 0:
         f = carrier.vel if carrier.vel.length_squared() > 0 else Vector2(1 if carrier.team == 0 else -1, 0)
     return f.normalize()
+
+
+def _angle_to_point(carrier, point):
+    """Degrees between the way he's facing and a spot (world)."""
+    to = point - carrier.pos
+    if to.length_squared() == 0:
+        return 0.0
+    return abs(_angle_diff(_facing_vec(carrier).angle_to(to.normalize()), 0.0))
 
 
 def _angle_from_facing(carrier, mate):
