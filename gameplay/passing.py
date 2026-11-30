@@ -25,6 +25,12 @@ PASS_WEIGHT_PER_M    = 0.004  # extra speed error (fraction) per metre beyond 20
 PASS_PRESSURE_RADIUS = 2.5    # m: an opponent this close puts the passer under pressure
 PASS_PRESSURE_EXTRA  = 0.8    # error multiplier added under pressure (reduced by Composure)
 PASS_MOVING_EXTRA    = 0.15   # extra error when passing at a sprint
+HARDEST_PASS         = 28.0   # m/s: no pass comes off the boot harder than this, mistakes included (30 Nov, Jay: "quite a
+                               # few ridiculous hoofs upfield and into the far stands").  Real tracking (Metrica, 2
+                               # matches, 1,763 passes: ball speed in the first 0.2 s): median 9-16 m/s by length, 99%
+                               # of 10-30 m passes under 27-29 m/s, of 30-40 m under 24.  The weight error had no top:
+                               # a pass could leave at 48 m/s (107 mph) - harder than any shot - and, lofted, fly as
+                               # high as it was hard (the height goes with the pace: core/game_objects.py kick)
 THROUGH_ERROR_MULT   = 1.25   # through balls into space are harder to weight and place
 
 # ---------------------------------------------------------------------------
@@ -125,7 +131,7 @@ def execute_pass(passer, receiver, ball, current_time, opponents=None, through_p
     #         k = per-second speed retention (ground ≈ 0.617, air ≈ 0.741)
     # =========================================================================
     MIN_SPEED = 4.0 * M_TO_PX
-    MAX_SPEED = 32.0 * M_TO_PX
+    MAX_SPEED = HARDEST_PASS * M_TO_PX
 
     # Ground: 0.992^60 ≈ 0.617  Air: 0.995^60 ≈ 0.741  (module-level constants)
     if elevation > 0:
@@ -177,6 +183,7 @@ def execute_pass(passer, receiver, ball, current_time, opponents=None, through_p
     # STEP 4b: Execution error - direction and weight
     # =========================================================================
     final_speed, pass_target = _apply_pass_error(passer, pass_target, final_speed, dist_meters, difficulty)
+    final_speed = min(final_speed, HARDEST_PASS * M_TO_PX)       # (overhit: a bit long, not a missile)
 
     passer.state = "pass"
 
