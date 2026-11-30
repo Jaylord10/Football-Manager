@@ -11,7 +11,7 @@ W, H = 110 * S + 2 * M + PANEL, 70 * S + 2 * M + 46
 F = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
 FS = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 12)
 FM = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 12)
-COL = {"pass": (120, 200, 255), "through": (120, 255, 230), "cross": (255, 170, 60), "shoot": (255, 90, 90),
+COL = {"pass": (120, 200, 255), "through": (120, 255, 230), "lead": (170, 150, 255), "cross": (255, 170, 60), "shoot": (255, 90, 90),
        "carry": (200, 255, 120), "take_on": (255, 120, 220), "hold": (230, 230, 230), "clear": (180, 180, 180)}
 
 

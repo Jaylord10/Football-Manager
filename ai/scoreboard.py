@@ -344,6 +344,79 @@ BEATEN_M = 2.5             # m: a defender this close behind the runner (and on 
                            # - he can't cut out a ball played in front of the runner without going through him
 
 
+LEAD_AHEAD = (3.0, 5.0, 7.0)   # m in front of him the ball could go (towards their goal)...
+LEAD_SIDE = (0.0, -2.0, 2.0)   # ...and m either side
+LEAD_SPACE = 4.0               # m: nobody of theirs this close to the spot - "a little bit of space"
+LEAD_RANGE = (8.0, 35.0)       # m: how far the pass is
+LEAD_REACT = 0.3               # s: he sees it coming and sets off
+LEAD_BLOCK_W = 1.0             # m: a man right by him who could stick a leg out within this of its line - not on
+                               # (Jay, moment 39: "there's a man on that side")
+LEAD_EXTRA = 0.85              # x its chance against a pass to his feet: it has to be weighted right as well
+
+
+def _leading(carrier, teammates, opponents, opps, ca, cl, passing, pressed):
+    """A pass a few metres in front of a team-mate (not one up on their last line - that's _in_behind), along the
+    ground, for him to run onto: only into a bit of space, and only if he gets there before any of theirs (the same
+    race as a ball in behind).  Returns [(value, mate, plan, p)]."""
+    import gameplay.through_pass as tp
+    import ai.spot_value as spot_value
+    from ai.team_shape import to_frame, to_world
+    out = []
+    if not opps:
+        return out
+    last = max(oa for oa, ol in opps)
+    for m in teammates:
+        if m.role == "GK":
+            continue
+        ma, ml = to_frame(carrier.team, m.pos)
+        if ma > last - 5.0 or ma < ca - 5.0:          # (up on their line: a ball in behind; behind the ball: no)
+            continue
+        best = None
+        for ahead, side in [(x, y) for x in LEAD_AHEAD for y in LEAD_SIDE]:
+            pa, pl = ma + ahead, ml + side
+            if pa > last - 1.0 or abs(pl) > HALF_W - 2.0:
+                continue
+            if min(math.hypot(oa - pa, ol - pl) for oa, ol in opps) < LEAD_SPACE:
+                continue
+            L = math.hypot(pa - ca, pl - cl)
+            if L < LEAD_RANGE[0] or L > LEAD_RANGE[1]:
+                continue
+            ang = math.degrees(math.atan2(pl - cl, pa - ca))
+            if any(math.hypot(oa - ca, ol - cl) < PASS_BLOCK[0]                 # (a man right in the way, as for a
+                   and abs(_angle_diff(math.degrees(math.atan2(ol - cl, oa - ca)), ang))   #  pass to feet)
+                   < math.degrees(math.atan2(LEAD_BLOCK_W, max(0.3, math.hypot(oa - ca, ol - cl))))
+                   for oa, ol in opps):
+                continue
+            run = math.hypot(pa - ma, pl - ml)
+            t_top = BEHIND_TOP / BEHIND_ACCEL
+            d_acc = 0.5 * BEHIND_ACCEL * t_top * t_top
+            t_run = LEAD_REACT + (math.sqrt(2 * run / BEHIND_ACCEL) if run <= d_acc
+                                 else t_top + (run - d_acc) / BEHIND_TOP)
+            point = to_world(carrier.team, pa, pl)
+            k_t = tp._K_GROUND ** t_run
+            v_pass = L * tp._NEG_LN_K / (1.0 - k_t)
+            if v_pass > tp.MAX_PASS_SPEED:
+                continue
+            safety = _race_behind(carrier, point, v_pass, t_run, opponents, tp, runner=m)
+            if safety is None:
+                continue
+            lane, t = spot_value.lane_and_time(pa, pl, ca, cl, opps, L)
+            per = PASS_SKILL[0] + PASS_SKILL[1] * max(0.0, L - PASS_SKILL[2])
+            p = _clamp((pass_odds(L, lane, t, pressed) + per * (passing - 10)) * LEAD_EXTRA
+                       * (0.85 + 0.15 * min(safety, 1.0)), 0.03, 0.95)
+            gain = p * space_value(pa, pl, opps, t_run, running_on=True)
+            if p < HOPEFUL:
+                gain *= (p / HOPEFUL) ** 2
+            v = gain - LOSS_WEIGHT * (1 - p) * xt_them(ca + 0.6 * (pa - ca), cl + 0.6 * (pl - cl))
+            if best is None or v > best[0]:
+                plan = {"point": point, "speed_px": v_pass * M_TO_PX, "lead_time": t_run, "safety": safety,
+                        "value": v, "score": v, "runner": m, "elevation": 0.0, "lead": True}
+                best = (v, m, plan, p)
+        if best:
+            out.append(best)
+    return out
+
+
 def _race_behind(carrier, point, v_pass, t_run, opponents, tp, lofted=False, runner=None):
     """gameplay/through_pass.py's race (can anyone cut the pass out, or get to the spot before the runner?), with
     defenders who have to turn and chase back towards their own goal losing BEHIND_TURN."""
@@ -569,13 +642,20 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
     for v, tgt, plan, p in _across_box(carrier, teammates, opponents, opps, ca, cl, passing):
         opts.append((v, "through", tgt, plan, p))
 
+    # --- a leading pass: just in front of a team-mate, for him to run forward onto (30 Nov, Jay: "I like the idea of
+    #     a leading pass for a player to run forward onto, providing there is a little bit of space") ------------
+    for v, tgt, plan, p in _leading(carrier, teammates, opponents, opps, ca, cl, passing, pressed):
+        opts.append((v, "lead", tgt, plan, p))
+
     # (30 Nov, Jay - moment 65: "he's facing the wrong way for a through pass, and he has someone behind him";
     #  moment 69: "it should be impossible, it's directly behind him".  The same rules as a pass to feet: with a man
     #  on him he can't play it anywhere further round than PRESSED_NO_BACK, and one behind him he has to know about.)
     keep = []
     for o in opts:
-        if o[1] == "through" and o[3] is not None and o[3].get("point") is not None:
+        if o[1] in ("through", "lead") and o[3] is not None and o[3].get("point") is not None:
             ang = _angle_to_point(carrier, Vector2(o[3]["point"]))
+            if o[1] == "lead":                         # (a lead: he has to know about the man, too)
+                ang = max(ang, _angle_from_facing(carrier, o[2]))
             if pressed and ang > PRESSED_NO_BACK:
                 continue
             if not picture and near_d < LOOKED_ROUND and ang > BEHIND_DEG and random.random() > see_p:
@@ -752,7 +832,7 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
     carrier._go_at_him = False
     if kind == "pass":
         mechanics.execute_pass(carrier, tgt, ball, now)
-    elif kind == "through":
+    elif kind in ("through", "lead"):
         mechanics.execute_pass(carrier, tgt, ball, now, through_plan=extra)
     elif kind == "cross":
         mechanics.execute_cross(carrier, tgt, ball, now, opponents)

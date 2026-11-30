@@ -57,9 +57,11 @@ for m in data["moments"]:
 
     def match(o, want):
         kind, how = want
+        if o["kind"] == "lead" and kind == "pass":      # (a pass just in front of him is still a pass to him)
+            kind = "lead"
         if o["kind"] != kind:
             return False
-        if kind in ("pass", "through") and how:
+        if kind in ("pass", "through", "lead") and how:
             return o["target"] == how
         if kind == "carry" and how and o["at"]:
             dl, da = o["at"][1] - m["l"], o["at"][0] - m["a"]
