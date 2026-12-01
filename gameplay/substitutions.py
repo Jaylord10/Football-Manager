@@ -252,7 +252,7 @@ class Substitutions:
         row = dict(b["row"])
         drop = b.get("drop", {}).get(slot, 0)
         for k in list(row):
-            if k in ("Name", "Role", "Id", "Pos", "Age"):
+            if k in ("Name", "Role", "Id", "Pos", "Age", "Height"):
                 continue
             v = row[k]
             if k in ("Shot Stopping", "Handling"):

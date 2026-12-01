@@ -70,7 +70,7 @@ with contextlib.redirect_stdout(io.StringIO()):
         if b.owner in everyone and getattr(b.owner, "_touch_clean", True) is False:   # (a heavy first touch)
             fr["ht"] = everyone.index(b.owner)
         frames.append(fr)
-names = [[p.name, p.role, getattr(p, "number", None) or (i % 11) + 1] for i, p in enumerate(e.team0 + e.team1)]
+names = [[p.name, p.role, getattr(p, "number", None) or (i % 11) + 1, p.attributes.get("Height")] for i, p in enumerate(e.team0 + e.team1)]
 json.dump({"home": c["clubs"][home]["name"], "away": c["clubs"][away]["name"], "names": names, "frames": frames},
           open(os.environ.get("FM_REC_OUT", os.path.join(HERE, "match.json")), "w"))
 print("frames", len(frames), "score", e.score, "state", e.match_state)

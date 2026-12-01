@@ -156,7 +156,7 @@ class Player:
     def _normalize_attributes(self, attrs):
         normalized = {}
         for key, value in attrs.items():
-            if key == "Name" or isinstance(value, str):
+            if key in ("Name", "Height") or isinstance(value, str):
                 normalized[key] = value
                 continue
             if isinstance(value, (int, float)):

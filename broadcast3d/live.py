@@ -190,7 +190,7 @@ def season_wear(when):
 
 
 def names_from_engine(e):
-    return [[p.name, p.role, getattr(p, "number", None) or (i % 11) + 1] for i, p in enumerate(e.team0 + e.team1)]
+    return [[p.name, p.role, getattr(p, "number", None) or (i % 11) + 1, p.attributes.get("Height")] for i, p in enumerate(e.team0 + e.team1)]
 
 
 # The shared memory: a header, then two picture slots (the 3D side fills one while the game reads the other).
@@ -663,13 +663,15 @@ def _draw_loop(conn, buf, w, h, meta):
         t, dt = d.frame(F, real_dt)
         k = min(int(t), len(F) - 1)
         while pending and k >= pending[0][0] and d.rp is None:
-            for i, (nm, role, _n) in enumerate(pending.pop(0)[1]):
+            for i, rec in enumerate(pending.pop(0)[1]):
+                nm, role = rec[0], rec[1]
+                ht = rec[3] if len(rec) > 3 else None
                 if i < len(v.players) and nm != match["names"][i][0]:
                     team = 0 if i < 11 else 1
                     subs_on[team] += 1
                     off = match["names"][i][0]
                     try:
-                        v.replace_player(i, nm, role, 11 + subs_on[team])
+                        v.replace_player(i, nm, role, 11 + subs_on[team], ht)
                         caps.append(("SUB", f"ON  {_short(nm)}     OFF  {_short(off)}", v.kits[team]["shirt"], 6.0))
                     except Exception:
                         print("sub:", traceback.format_exc(), flush=True)

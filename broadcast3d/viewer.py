@@ -537,7 +537,9 @@ class Viewer(ShowBase):
         import random
         rnd = random.Random(11)
         self.players = []
-        for i, (name, role, num) in enumerate(match["names"]):
+        for i, nm in enumerate(match["names"]):
+            name, role, num = nm[:3]
+            ht = nm[3] / 100.0 if len(nm) > 3 and isinstance(nm[3], (int, float)) and nm[3] > 100 else None
             team = 0 if i < 11 else 1
             keeper = role in ("GK",)
             kit = (gk0 if team == 0 else gk1) if keeper else (home if team == 0 else away)
@@ -546,7 +548,7 @@ class Viewer(ShowBase):
             if ANIM:
                 info = self.home_info if team == 0 else self.away_info
                 self.players.append(AnimPlayer(self.render, kit, num or (i % 11) + 1, skin, hair, keeper, name=name,
-                                               crest=info.get("crest"), role=role,
+                                               crest=info.get("crest"), role=role, height=ht,
                                                captain=(i % 11) == self._captain(match, i // 11)))
                 self.players[-1].kit = kit
                 if MIXAMO:                                                # (test: the Mixamo footballer -
@@ -658,7 +660,7 @@ class Viewer(ShowBase):
             self.sun_buf = sunshadow.make(self, self.sun, 2048, (250, 170), (10, 600), NO_SHADOW_BIT)
             self.render.setShaderInput("shadow_texel", 1.0 / 2048)
 
-    def replace_player(self, i, name, role, num):
+    def replace_player(self, i, name, role, num, height=None):
         """A substitute on for player i (live, broadcast3d/live.py): a new man - his own face, build, name and
         number - in the same kit, where the old one was."""
         old = self.players[i]
@@ -673,7 +675,9 @@ class Viewer(ShowBase):
         skin = rnd.choice(Player.SKINS)
         hair = rnd.choice([(40, 28, 20), (25, 20, 18), (120, 80, 40), (200, 170, 110), (15, 12, 10)])
         info = self.home_info if team == 0 else self.away_info
-        p = AnimPlayer(self.render, kit, num, skin, hair, keeper, name=name, crest=info.get("crest"), role=role)
+        ht = height / 100.0 if isinstance(height, (int, float)) and height > 100 else None
+        p = AnimPlayer(self.render, kit, num, skin, hair, keeper, name=name, crest=info.get("crest"), role=role,
+                       height=ht)
         p.kit = kit
         if MIXAMO:
             import mixamo
@@ -687,7 +691,7 @@ class Viewer(ShowBase):
         self.__dict__.setdefault("_leaving", []).append({"p": old, "to": (ox, (HY + 2.5) if oy > 0 else -(HY + 2.5)),
                                                          "t": 0.0})
         self.players[i] = p
-        self.m["names"][i] = [name, role, num]
+        self.m["names"][i] = [name, role, num, height]
         # The man coming on comes on at the halfway line, from the benches' side, and jogs to his place (the law:
         # the substitute enters at the halfway line; the man off leaves by the nearest point - above)
         if not keeper:

@@ -3075,6 +3075,9 @@ class App:
                 colnum += 1
                 cx, cy = r.x + 18 + colnum * col_w, r.y + 14
             self.text(title, "h3", TEXT, (cx, cy))
+            if title == "Physical":                     # (his height - 1 Dec, Jay)
+                _h = clubs_mod.height(p)
+                self.text(f"{clubs_mod.feet_inches(_h)}  ({_h} cm)", "body", MUTED, (cx + col_w - 36, cy + 4), "topright")
             cy += 32
             for a in attrs:
                 v = _attr20(p[a])

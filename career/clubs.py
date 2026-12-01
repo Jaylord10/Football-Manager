@@ -140,6 +140,37 @@ COLUMNS = ["Crossing", "Dribbling", "Finishing", "Control", "Heading", "Long Sho
 
 POSITIONS = ["GK", "LB", "LCB", "RCB", "RB", "LM", "LCM", "RCM", "RM", "ST1", "ST2"]
 
+# HEIGHT (cm) by position (1 Dec, Jay: "have we put player heights in?" ... "a CB who's 6'5 should have a bigger
+# jumping reach").  Real squads, CIES Football Observatory (31 top European divisions, 2022: keepers 189.95 cm,
+# attacking midfielders / wingers 177.75; the other positions from their position breakdown - centre-backs the
+# tallest outfielders, then strikers, midfielders, full-backs, wingers).  Spread within a position ~5.5 cm (keepers
+# a little less); taller men lean slightly towards better heading.
+HEIGHT_BY_POS = {"GK": (189.5, 4.5), "CB": (186.0, 5.0), "LB": (179.5, 5.5), "RB": (179.5, 5.5), "LWB": (179.5, 5.5),
+                 "RWB": (179.5, 5.5), "DM": (182.0, 5.5), "CM": (180.0, 5.5), "AM": (177.5, 5.5), "LM": (176.5, 5.5),
+                 "RM": (176.5, 5.5), "LW": (176.5, 5.5), "RW": (176.5, 5.5), "ST": (183.0, 6.0)}
+HEIGHT_RANGE = (160, 203)
+
+
+def height(p):
+    """His height in cm - made once (from his id, position and heading) for anyone who hasn't one, then kept."""
+    h = p.get("Height")
+    if isinstance(h, (int, float)) and h > 100:
+        return int(h)
+    import zlib
+    mean, sd = HEIGHT_BY_POS.get(p.get("Pos"), (181.0, 6.0))
+    seed = zlib.crc32(f"height-{p.get('id')}-{p.get('Name')}".encode())
+    z = sum(((seed >> (8 * k)) & 255) / 255.0 for k in range(4)) - 2.0        # (four draws: roughly normal)
+    z *= 1.73                                                                  # (sd 1)
+    head = (p.get("Heading", 50) - 50) / 15.0                                  # (a good header: a touch taller)
+    h = mean + sd * (0.9 * z + 0.3 * max(-2.0, min(2.0, head)))
+    p["Height"] = int(round(max(HEIGHT_RANGE[0], min(HEIGHT_RANGE[1], h))))
+    return p["Height"]
+
+
+def feet_inches(cm):
+    inch = round(cm / 2.54)
+    return f"{inch // 12}'{inch % 12}\""
+
 # What each position needs: offset from his level, per attribute
 _OUTFIELD_GK = {"Shot Stopping": None, "Handling": None}          # None = 5 (outfielders)
 PROFILES = {
@@ -626,7 +657,8 @@ def match_squad(club, exclude=()):
         out_bench.append({
             "id": p["id"], "name": p["Name"], "pos": p["Pos"], "age": p.get("Age", 26),
             "condition": p.get("condition", 1.0),
-            "row": {c: _clamp(p[c] + _mood(p).get(c, 0)) if c in _mood(p) else p[c] for c in COLUMNS},
+            "row": dict({c: _clamp(p[c] + _mood(p).get(c, 0)) if c in _mood(p) else p[c] for c in COLUMNS},
+                        Height=height(p)),
             "drop": {slot: FIT_DROP[fit(p, slot)] for slot in SLOT_POS},
             "rating": {slot: overall(p, slot) for slot in SLOT_POS},
         })
@@ -665,7 +697,7 @@ def write_squad_csv(club, folder, exclude=()):
                 club["lineup"][slot] = max(cands, key=lambda p: overall(p, slot))["id"]
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["Role", "Name"] + COLUMNS)
+        w.writerow(["Role", "Name"] + COLUMNS + ["Height"])
         for slot in xi_slots(club):
             p = player_by_id(club, club["lineup"][slot])
             drop = FIT_DROP[fit(p, slot)]
@@ -681,5 +713,5 @@ def write_squad_csv(club, folder, exclude=()):
                 elif c in mood:
                     v = _clamp(v)
                 vals.append(v)
-            w.writerow([slot, p["Name"]] + vals)
+            w.writerow([slot, p["Name"]] + vals + [height(p)])
     return path

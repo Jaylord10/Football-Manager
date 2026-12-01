@@ -70,9 +70,13 @@ GK_CLAIM_SLACK = 0.25          # s: only if he gets there (nearly) as soon as it
 EARLIEST       = 0.35          # s after it's struck before anyone can head it
 LOW_Z          = 1.2           # m: below this it's a chest / foot ball (normal control)
 CHEST_MAX      = 1.7           # m: unchallenged and below this, he just controls it
-HEAD_STANDING  = 2.0           # m: highest he can head it without jumping...
+HEAD_STANDING  = 2.0           # m: highest he can head it without jumping, for a man of AVG_HEIGHT...
 JUMP           = (0.30, 0.025) # ...plus a jump of base + per Jumping point (13 -> 0.63 m)
-GK_HANDS       = 2.35          # m: a keeper's standing reach with his hands (+ his jump)
+GK_HANDS       = 2.35          # m: a keeper's standing reach with his hands (+ his jump), at GK_HEIGHT
+AVG_HEIGHT, GK_HEIGHT = 181.0, 189.5   # cm: (1 Dec, Jay: "a CB who's 6'5 should have a bigger jumping reach") a man's
+                               # reach goes up with his height cm for cm (a keeper's arms, x1.24); and in a challenge
+                               # every 2.5 cm of height is worth a point of Jumping (the same extra reach).  A man with
+                               # no height given is AVG_HEIGHT (a keeper GK_HEIGHT) - no change
 REACH_R        = 1.5           # m: horizontally, how far from him he can meet it (attacking it, leaning in)
 GK_REACH_R     = 1.6
 DEF_BOX_REACH_R = 2.0          # m: a defender in his own box, set and facing it, attacks the ball across his zone
@@ -155,8 +159,19 @@ def _active(p):
 
 def reach_z(p):
     """m: the highest he can get to it."""
-    base = GK_HANDS if p.role == "GK" else HEAD_STANDING
+    if p.role == "GK":
+        base = GK_HANDS * _height(p) / GK_HEIGHT
+    else:
+        base = HEAD_STANDING + (_height(p) - AVG_HEIGHT) / 100.0
     return base + JUMP[0] + JUMP[1] * _stat(p, "Jumping")
+
+
+def _height(p):
+    """cm."""
+    h = p.attributes.get("Height")
+    if isinstance(h, (int, float)) and h > 100:
+        return float(h)
+    return GK_HEIGHT if p.role == "GK" else AVG_HEIGHT
 
 
 # ---------------------------------------------------------------------------
@@ -291,6 +306,7 @@ def _quality(p, edge, ball):
         run = max(0.0, min(6.0, p.vel.dot(to_ball.normalize()) / M_TO_PX)) / 6.0
     q = (W_JUMP * _stat(p, "Jumping") + W_HEAD * _stat(p, "Heading")
          + W_STR * _stat(p, "Strength") + W_ANT * _stat(p, "Anticipation")
+         + W_JUMP * (_height(p) - (GK_HEIGHT if p.role == "GK" else AVG_HEIGHT)) / (100.0 * JUMP[1])
          + RUN_UP * run - DIST_PENALTY * edge + random.gauss(0.0, NOISE))
     if p.role == "GK":
         q += GK_BONUS

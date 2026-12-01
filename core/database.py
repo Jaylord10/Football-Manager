@@ -63,6 +63,12 @@ def row_to_attributes(row):
     for col, raw in row.items():
         if col is None or col in ("Role", "Name", "Id", "Pos", "Age") or col in attributes:
             continue
+        if col == "Height":                         # (cm, as it is: gameplay/aerial.py)
+            try:
+                attributes["Height"] = float(raw)
+            except (ValueError, TypeError):
+                pass
+            continue
         try:
             attributes[col] = max(1, int(int(raw) / 5))
         except (ValueError, TypeError):
