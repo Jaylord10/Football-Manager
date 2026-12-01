@@ -416,7 +416,7 @@ class AnimPlayer:
     SMOTHER_ROOT = [(-0.15, 0, 0.0), (0.00, 35, 0.10), (0.18, 80, 0.14), (0.35, 88, 0.04), (0.90, 88, 0.0),
                     (1.30, 40, 0.0), (1.70, 0, 0.0)]
 
-    def lie(self, side=1):
+    def lie(self, side=1, t=0.0):
         """Lying on his side on the grass (behind the wall at a free kick, to stop one under it)."""
         import gait
         rec = "recover" + ("" if side > 0 else "_m")

@@ -1169,7 +1169,13 @@ class Viewer(ShowBase):
                     fx, fy = dx / dd, -dy / dd
             lie = self._lier(fr, k)                                              # (behind the wall, lying down)
             if lie is not None and lie[0] == i:
-                wx, wy, sp = lie[1][0], lie[1][1], 0.0
+                wx, wy, sp, fx, fy, lie_t = self._lie_go(i, lie, wx, wy, fx, fy, k)   # (walks there, then gets down)
+                if lie_t is None:
+                    lie = None
+                else:
+                    lie = (lie[0], lie[1], lie[2], lie_t)
+            else:
+                self.__dict__.get("_lie_at", {}).pop(i, None)
             hb = self._handbags(i, fr, wx, wy, dt, k)                            # (a bad foul: handbags)
             if hb is not None:
                 wx, wy, sp2, hb_kind = hb
@@ -1228,7 +1234,7 @@ class Viewer(ShowBase):
                 self._smother(i, p, t, k)
                 continue
             if lie is not None and lie[0] == i:                                  # (lying behind the wall)
-                p.lie(1)
+                p.lie(1, lie[3])
                 p.h = lie[2]
                 p.root.setPos(p.root.getX(), p.root.getY(), p.lift)
                 p.root.setHpr(p.h, 0, p.roll * p.roll_side)
@@ -1993,6 +1999,33 @@ def _viewer_lier(self, fr, k):
     head = math.degrees(math.atan2(-dx, dy))                          # (facing the ball: lying across its path)
     c[rid] = (who, spot, head, k)
     return who, spot, head
+
+
+LIE_WALK = 2.0          # m/s: the man who'll lie behind the wall walks to his spot...
+LIE_NEAR = 0.15         # m: ...and once he's there, gets down (the spot's fixed from then: no sliding along the grass)
+
+
+def _viewer_lie_go(self, i, lie, wx, wy, fx, fy, k):
+    """The man lying behind the wall (1 Dec, Jay: "he slides into position whilst lying down"): from where he was he
+    walks to the spot behind the wall, then gets down on his side and stays there.  -> (x, y, speed, fx, fy, t):
+    t = seconds since he started getting down, or None while he's still walking there."""
+    st = self.__dict__.setdefault("_lie_at", {})
+    s = st.get(i)
+    if s is None or k < s["k"] or k - s["k"] > 3:                          # (new, a replay, a jump: start again)
+        s = st[i] = {"x": wx, "y": wy, "k": k, "down": None, "spot": None}
+    s["k"] = k
+    if s["down"] is not None:                                              # (down: right where he got down)
+        return s["spot"][0], s["spot"][1], 0.0, fx, fy, (k - s["down"]) / 30.0
+    tx, ty = lie[1]
+    dx, dy = tx - s["x"], ty - s["y"]
+    d = math.hypot(dx, dy)
+    if d <= LIE_NEAR:
+        s["down"], s["spot"] = k, (tx, ty)
+        return tx, ty, 0.0, fx, fy, 0.0
+    step = min(d, LIE_WALK / 30.0)
+    s["x"] += dx / d * step
+    s["y"] += dy / d * step
+    return s["x"], s["y"], LIE_WALK * 10.0, dx / d, -dy / d, None
 
 
 def _viewer_offside_man(self, fr, r, k):
@@ -2871,6 +2904,7 @@ Viewer._offside_man = _viewer_offside_man
 Viewer._handbags = _viewer_handbags
 Viewer._stepping_up = _viewer_stepping_up
 Viewer._lier = _viewer_lier
+Viewer._lie_go = _viewer_lie_go
 Viewer._down = _viewer_down
 Viewer._ball = _viewer_ball
 Viewer.THROW_FLIGHT = 0.8      # s: a throw-in in the air (a 10-15 m throw at ~13-15 m/s)

@@ -652,9 +652,11 @@ class Mix:
         if kind == "smother":                           # (down on his side across the man's feet, and up again)
             c = pick("goalkeeper_body_block_2", 1) if sd % 2 else pick("goalkeeper_body_block", -1)
             return [(-99.0, 0.0, c, 13 if sd % 2 else 15, 1.05 if sd % 2 else 1.14, False)] if c else None
-        if kind == "lie":                               # (lying on his side behind the wall: held)
-            c = pick("goalkeeper_body_block_2", 1)
-            return [(-99.0, 0.0, c, 33, 0.0, False)] if c else None
+        if kind == "lie":                               # (behind the wall: gets down on his side, then lies there
+            c = pick("goalkeeper_body_block_2", 1)      #  flat, legs along the grass - 1 Dec, Jay: "too hilarious
+            f0, f1 = LIE_FRAMES                         #  with his leg in the air")
+            down = (f1 - f0) / 30.0
+            return [(-99.0, 0.0, c, f0, 1.0, False), (down, down, c, f1, 0.0, False)] if c else None
         return None
 
     def _ease(self, acts, dt):
@@ -905,6 +907,7 @@ class Mix:
 LOG = os.environ.get("FM_MX_LOG") in ("1", "2")
 LOG2 = os.environ.get("FM_MX_LOG") == "2"      # (testing: print each motion-captured move as it starts)
 _tick = [0]
+LIE_FRAMES = (8, 21)     # goalkeeper_body_block_2: going down from here, lying flat on his side by here (held)
 SNAP = os.environ.get("FM_MX_SNAP") == "1"     # (testing: report his body snapping from one pose to another)
 SNAP_M = 0.3
 DBG = os.environ.get("FM_MX_DBG")       # (testing: one man's every frame, by his seed)
@@ -952,7 +955,7 @@ def attach(ap, kit, keeper=False, number="", name=None, skin=None, hair=None):
         setattr(ap, fn, w)
     downs("dive", lambda stage, t, side: ("diving" if stage == "diving" else "recover", t, side))
     downs("smother", lambda t, side: ("smother", t, side))
-    downs("lie", lambda side=1: ("lie", 0.0, side))
+    downs("lie", lambda side=1, t=0.0: ("lie", t, side))
     ap.mix = m
     ap.hands, ap.hand = m.hands, m.hand
     return m
