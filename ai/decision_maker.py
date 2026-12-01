@@ -33,6 +33,12 @@ _RESTART_TIMING = {        # (minimum, maximum) seconds from the ball going dead
     "kick_off":    (3.0, 90.0),     # after a goal: celebrate, walk back (see _kickoff_positions)
 }
 _DEFAULT_TIMING = (9.0, 25.0)
+# ...but once the taker's on the ball and everyone's set, he cracks on after just a beat (1 Dec, Jay: "reduce the
+# delay on set pieces - once players are ready / in position I'd like them to crack on").  The minimums above still
+# hold back a team that's set before then only by this much; the time a restart takes is now mostly fetching the
+# ball and getting everyone into place.
+READY_BEAT = {"throw_in": 1.0, "corner_kick": 2.5, "free_kick_long": 1.5, "free_kick_delivery": 3.0,
+              "free_kick_shoot": 5.0, "offside": 1.5, "penalty": 6.0}
 GK_PLACE = 3.4             # s: a keeper putting the ball down for a goal kick and stepping back for his run-up
                            # (broadcast3d draws it: PLACE_GK 2.6 s + 0.8 s walking back)
 _MIN_SPREAD     = 1.4      # the minimum is a random time between min and this x min
@@ -40,7 +46,9 @@ QUICK_THROW     = 0.20     # chance a throw-in is taken quickly, without waiting
 QUICK_THROW_MIN = 4.0      # ...as soon as this many seconds
 SET_DIST        = 3.0      # m: a player this close to his restart spot is "set"...
 SET_SHARE       = 0.85     # ...and a team is set when this share of its outfielders are
-WALK_UNTIL      = 25.0     # m: further than this from his spot he jogs instead of walking
+WALK_UNTIL      = 8.0      # m: further than this from his spot he jogs instead of walking (was 25 - they strolled
+                           # 20 m to a throw-in; 1 Dec, Jay: "once players are ready I'd like them to crack on")
+SET_NEAR        = 30.0     # m: at a throw-in or a long free kick only the men this near the ball need to be set
 GK_WALK_UNTIL   = 5.0      # ...at a goal kick, this (they get back into shape: Jay, 27 Nov)
 CELEBRATE_JOIN  = 45.0     # m: teammates this close to the scorer run over to celebrate
 KICKOFF_SET     = 2.5      # m: everyone this close to his kick-off spot before kick-off
@@ -115,8 +123,19 @@ class AIDecisionMaker:
                         on_ball = on_ball and getattr(ball, "_gk_on_since", None) is not None and \
                             current_time - ball._gk_on_since >= GK_PLACE
                     set_ = quick or self._team_set(team, ball) and \
-                        (ball.restart_type != "free_kick" or self._team_set(opponents, ball))
-                    ready = (elapsed >= min_t and on_ball and set_) or elapsed >= max_t
+                        (ball.restart_type not in ("free_kick", "corner_kick") or self._team_set(opponents, ball))
+                    # (everyone set: he goes after a beat - READY_BEAT)
+                    if on_ball and set_:
+                        if getattr(ball, "_set_since", None) is None or ball._set_for != (ball.restart_type, ball.restart_time):
+                            ball._set_since, ball._set_for = current_time, (ball.restart_type, ball.restart_time)
+                    else:
+                        ball._set_since = None
+                    kind = ball.restart_type
+                    if kind == "free_kick":
+                        kind = "free_kick_" + str(getattr(ball, "_fk_zone", "long"))
+                    beat = READY_BEAT.get(kind, 2.0)
+                    set_long = getattr(ball, "_set_since", None) is not None and current_time - ball._set_since >= beat
+                    ready = (on_ball and set_ and (elapsed >= min_t or set_long)) or elapsed >= max_t
                 if ready and current_time < getattr(ball, "sub_hold_until", 0.0):
                     ready = False          # a substitution is being made (gameplay/substitutions.py)
                 if ready:
@@ -293,10 +312,14 @@ class AIDecisionMaker:
     _SHAPE_RESTARTS = {"throw_in": 2.0, "goal_kick": 9.15, "offside": 9.15}   # opponents' minimum distance (m)
 
     def _team_set(self, team, ball):
-        """Are (most of) this team's outfielders on their restart spots?"""
+        """Are (most of) this team's outfielders on their restart spots?  At a throw-in or a long free kick, only
+        the men near the ball matter - he takes it when the men showing for it are there (1 Dec, Jay)."""
         from config.constants import M_TO_PX
         ps = [p for p in team if p.role != "GK" and p is not ball.restart_taker
               and getattr(p, "is_active", True)]
+        if ball.restart_type in ("throw_in", "offside") or \
+                (ball.restart_type == "free_kick" and getattr(ball, "_fk_zone", None) == "long"):
+            ps = [p for p in ps if (p.target - ball.pos).length() <= SET_NEAR * M_TO_PX]
         if not ps:
             return True
         set_n = sum(1 for p in ps if (p.target - p.pos).length() <= SET_DIST * M_TO_PX)
@@ -377,6 +400,8 @@ class AIDecisionMaker:
             for p in team:
                 if p is not ball.restart_taker and getattr(p, "is_active", True):
                     p.state = _walk_state(p)
+            if ball.restart_type == "corner_kick":
+                self._corner_milling(team, opponents, ball, current_time)
             return
         taker = ball.restart_taker
         ours = taker.team == team[0].team
@@ -399,13 +424,62 @@ class AIDecisionMaker:
             p.state = _walk_state(p, GK_WALK_UNTIL if ball.restart_type == "goal_kick" else None)
             p.pos_reason = f"restart: {why}"
         if ball.restart_type == "throw_in":
-            self._throw_in_options(team, opponents, ball, ours)
+            self._throw_in_options(team, opponents, ball, ours, current_time)
         # The keepers go back to their goal (the taking keeper is the restart taker)
         keeper = next((p for p in team if p.role == "GK"), None)
         if keeper is not None and keeper is not taker:
             from config.constants import WIDTH, HEIGHT
             keeper.target = Vector2(3.0 * M_TO_PX if keeper.team == 0 else WIDTH - 3.0 * M_TO_PX, HEIGHT / 2)
             keeper.state = "walk"
+
+    # A corner: the men in the box don't stand still - the attackers walk and jog about their spots (a step away,
+    # back, across), and a defender stood on one follows him (1 Dec, Jay: "players walk or jog around their positions").
+    MILL_BOX = 20.0                          # m from the goal line: in the box (or near it)
+    MILL_STEP = 2.2                          # m: how far from his spot he wanders - inside SET_DIST, so he's still set
+    MILL_EVERY = (1.6, 3.0)                  # s: he picks a new place this often
+    MILL_MARK = 3.0                          # m: a defender this close to an attacker is marking him...
+    MILL_GOALSIDE = 0.8                      # ...and keeps this far goal-side of him as he moves
+
+    def _corner_milling(self, team, opponents, ball, now):
+        import math, random, zlib
+        from config.constants import M_TO_PX
+        from pygame.math import Vector2
+        import ai.team_shape as ts
+        taker = ball.restart_taker
+        att = taker.team == team[0].team
+        tid = taker.team
+        key = (ball.restart_type, ball.restart_time)
+        for p in team:
+            if p is taker or p.role == "GK" or not getattr(p, "is_active", True):
+                continue
+            if getattr(p, "_mill_for", None) != key:           # (his spot from set_pieces.py, once)
+                p._mill_for, p._mill_base, p._mill_next, p._mill_off = key, Vector2(p.target), 0.0, Vector2(0, 0)
+            base = p._mill_base
+            a, _ = ts.to_frame(tid, base)
+            if a < ts.PITCH_L - self.MILL_BOX or (p.pos - base).length() > 4.0 * M_TO_PX:
+                continue                                       # (not in the box, or not there yet)
+            if att:
+                if now >= p._mill_next:
+                    rnd = random.Random(zlib.crc32(f"{p.team}-{p.slot}-{int(now * 10)}".encode()))
+                    ang = rnd.uniform(0, 2 * math.pi)
+                    r = rnd.uniform(0.6, 1.0) * self.MILL_STEP
+                    p._mill_off = Vector2(math.cos(ang), math.sin(ang)) * r * M_TO_PX
+                    p._mill_next = now + rnd.uniform(*self.MILL_EVERY)
+                    p._mill_jog = rnd.random() < 0.35
+                p.target = base + p._mill_off
+                p.state = "jog" if getattr(p, "_mill_jog", False) else "walk"
+                p.pos_reason = "restart: moving about in the box"
+            else:
+                man = min((o for o in opponents if o is not taker and o.role != "GK" and getattr(o, "is_active", True)),
+                          key=lambda o: (o.pos - base).length(), default=None)
+                if man is None or (man.pos - base).length() > self.MILL_MARK * M_TO_PX:
+                    continue                                   # (zonal: he holds his spot)
+                goal = Vector2(ts.to_world(tid, ts.PITCH_L, 0.0))
+                to_goal = goal - man.pos
+                if to_goal.length_squared() > 1e-6:
+                    p.target = man.pos + to_goal.normalize() * self.MILL_GOALSIDE * M_TO_PX
+                    p.state = "walk"
+                    p.pos_reason = "restart: staying with his man"
 
     # A throw-in: three team-mates show for it - one short to feet, one down the line, one infield - and the
     # other side's nearest men mark them (on TV every throw-in has this little dance; it used to be both teams
@@ -414,7 +488,29 @@ class AIDecisionMaker:
                      (3.0, 13.0, "show infield for the throw"))
     THROW_MARK = 1.5                         # m goal-side of the man he's marking
 
-    def _throw_in_options(self, team, opponents, ball, ours):
+    THROW_MOVE = 3.0                         # m: a man showing for a throw moves off his spot and back - away from the
+    THROW_EVERY = (1.2, 2.4)                 # ball, then towards it - to make space (1 Dec, Jay: "on throw-ins players
+                                             # need to move to create space"); a new move this often (s)
+
+    def _throw_move(self, p, spot, ball, now):
+        import random, zlib
+        from config.constants import M_TO_PX
+        from pygame.math import Vector2
+        key = (ball.restart_type, ball.restart_time)
+        if getattr(p, "_tm_for", None) != key:
+            p._tm_for, p._tm_away, p._tm_t = key, False, None
+        if p._tm_t is None or now >= p._tm_t:
+            rnd = random.Random(zlib.crc32(f"{p.team}-{p.slot}-{key}-{int(now * 10)}".encode()))
+            p._tm_away = not p._tm_away
+            p._tm_t = now + rnd.uniform(*self.THROW_EVERY)
+        if not p._tm_away or (p.pos - spot).length() > 5.0 * M_TO_PX:
+            return Vector2(0, 0)
+        away = spot - ball.pos
+        if away.length_squared() < 1e-6:
+            return Vector2(0, 0)
+        return away.normalize() * self.THROW_MOVE * M_TO_PX
+
+    def _throw_in_options(self, team, opponents, ball, ours, now=0.0):
         from config.constants import M_TO_PX
         from pygame.math import Vector2
         import ai.team_shape as ts
@@ -433,7 +529,7 @@ class AIDecisionMaker:
                     break
                 p = min(free, key=lambda q: (q.pos - spot).length())
                 free.remove(p)
-                p.target = Vector2(spot)
+                p.target = Vector2(spot) + self._throw_move(p, spot, ball, now)
                 p.pos_reason = "restart: " + why
                 p._throw_option = True
         else:
@@ -444,6 +540,10 @@ class AIDecisionMaker:
                     break
                 p = min(free, key=lambda q: (q.pos - spot).length())
                 free.remove(p)
+                man = min((o for o in opponents if getattr(o, "_throw_option", False) and o is not taker),
+                          key=lambda o: (o.pos - spot).length(), default=None)
+                if man is not None and (man.pos - spot).length() < 6.0 * M_TO_PX:
+                    spot = Vector2(man.pos)                    # (he stays with the man as he moves - 1 Dec)
                 ma, ml = ts.to_frame(mid, spot)
                 mark = Vector2(ts.to_world(mid, ma - self.THROW_MARK, ml))
                 if (mark - ball.pos).length() < 2.5 * M_TO_PX:           # (2 m from the thrower - the law)
