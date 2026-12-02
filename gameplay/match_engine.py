@@ -189,6 +189,20 @@ class MatchEngine:
             except Exception as ex:
                 print("[commentary] off:", ex)
                 self.commentary = None
+        # (2 Dec) The crowd (gameplay/crowd.py): career matches, once its sound files have been made
+        # (dev/make_crowd.py); A turns it on / off, kept for the next match like the commentary
+        self.crowd = None
+        self.crowd_wanted = os.environ.get("FM_CROWD", "1") == "1"
+        self.crowd_note_until = 0.0
+        if career:
+            try:
+                import gameplay.crowd as crowd
+                if crowd.have_audio():
+                    self.crowd = crowd.Crowd(self)
+                    self.crowd.on = self.crowd_wanted
+            except Exception as ex:
+                print("[crowd] off:", ex)
+                self.crowd = None
         self.radar3d = os.environ.get("FM_3D_RADAR", "1") == "1"   # (the mini pitch on the 3D picture: M)
         self.names3d = os.environ.get("FM_3D_NAMES", "0") == "1"   # (names over their heads: N)
         self.quality3d = os.environ.get("FM_3D_QUALITY", "auto")   # (3D quality: Q)
@@ -494,6 +508,8 @@ class MatchEngine:
             self._handle_events()
             if self.commentary is not None:
                 self.commentary.tick(self)
+            if self.crowd is not None:
+                self.crowd.tick(self)
             if self.subs.ask is not None and self.sub_panel is None:
                 # One of your players is injured: stop and let you choose his replacement
                 from rendering.sub_panel import SubPanel
@@ -542,6 +558,8 @@ class MatchEngine:
                     break
                 budget -= 1.0 / DEAD_WAIT_FF if self.match_state in playing and self._dead_wait() else 1.0
             self._render()
+        if self.crowd is not None:
+            self.crowd.stop()                          # (the hum loops for ever otherwise)
         if self.live3d is not None:
             self.live3d.close()
             self.live3d = None
@@ -558,6 +576,8 @@ class MatchEngine:
         self.stats.update(self, delta_time)
         if self.commentary is not None:              # (it only watches: the match is the same with it on or off)
             self.commentary.update(self, delta_time)
+        if self.crowd is not None:                   # (it only watches too)
+            self.crowd.update(self, delta_time)
 
     def _handle_events(self):
         for event in pygame.event.get():
@@ -625,6 +645,10 @@ class MatchEngine:
                     else:
                         self.view3d = not self.view3d
                     self.view_wanted = "3d" if self.view3d else "2d"
+                if event.key == pygame.K_a and self.crowd is not None:
+                    # the crowd on / off
+                    self.crowd_wanted = self.crowd.toggle()
+                    self.crowd_note_until = time.time() + 3.0
                 if event.key == pygame.K_k and self.commentary is not None:
                     # the commentary on / off
                     self.commentary_wanted = self.commentary.toggle()
@@ -1406,6 +1430,13 @@ class MatchEngine:
                 stats=self.stats.as_dict([round(100 * f / total) for f in self.possession_frames])
             )
 
+        if time.time() < self.crowd_note_until:
+            msg = ("Crowd: ON" if self.crowd_wanted else "Crowd: OFF") + "  - A to switch"
+            surf = self.ui_renderer.normal_font.render(msg, True, (255, 255, 255))
+            box = pygame.Surface((surf.get_width() + 16, surf.get_height() + 10), pygame.SRCALPHA)
+            box.fill((0, 0, 0, 170))
+            box.blit(surf, (8, 5))
+            self.screen.blit(box, ((self.screen.get_width() - box.get_width()) // 2, FIELD_MARGIN + 44))
         if time.time() < self.commentary_note_until:
             msg = ("Commentary: ON" if self.commentary_wanted else "Commentary: OFF") + "  - K to switch"
             surf = self.ui_renderer.normal_font.render(msg, True, (255, 255, 255))

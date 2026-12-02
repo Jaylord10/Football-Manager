@@ -1,0 +1,25 @@
+{
+ "_about": "The crowd's sounds (2 Dec, Jay). Made once with ElevenLabs sound effects by dev/make_crowd.py (40 credits a second); played by gameplay/crowd.py. 'secs': how long, 'loop': repeats without a join (the hums). Change a 'prompt' and run make again to remake just that one.",
+ "sounds": {
+  "bed_big":      {"secs": 30, "loop": true,  "prompt": "Ambient crowd noise inside a packed 45,000 capacity English football stadium during open play: a constant deep rumble of thousands of voices, distant scattered shouts, no music, no commentary, no announcer"},
+  "bed_mid":      {"secs": 30, "loop": true,  "prompt": "Ambient crowd noise at an English football ground with about 20,000 fans during open play: steady murmur of the crowd, occasional individual shouts and claps, no music, no commentary, no announcer"},
+  "bed_small":    {"secs": 30, "loop": true,  "prompt": "Ambient crowd noise at a small English lower-league football ground with about 5,000 fans: thin murmur, individual voices shouting encouragement clearly audible, some echo off the stands, no music, no commentary"},
+  "swell":        {"secs": 6,  "loop": false, "prompt": "Football stadium crowd noise rising in anticipation as the home team attacks the penalty box, excitement building, thousands of fans, no commentary"},
+  "goal_home_1":  {"secs": 8,  "loop": false, "prompt": "Huge eruption of an English football crowd as the home team scores a goal: an explosive roar of thousands of fans, cheering and celebrating, then singing starting, no commentary"},
+  "goal_home_2":  {"secs": 8,  "loop": false, "prompt": "Massive crowd roar in a football stadium as the home side scores, deafening celebration of thousands of supporters, cheering and clapping, no commentary, no music"},
+  "goal_away":    {"secs": 6,  "loop": false, "prompt": "Football stadium after the away team scores: one section of a few thousand away fans celebrating and cheering in the distance at one end, while the rest of the stadium falls quiet, no commentary"},
+  "ooh_1":        {"secs": 3,  "loop": false, "prompt": "Football crowd of thousands reacting to a near miss: a loud collective 'ooooh' as the shot goes just wide of the post, no commentary"},
+  "ooh_2":        {"secs": 3,  "loop": false, "prompt": "Football stadium crowd gasping 'ooh' together at a great save by the goalkeeper, thousands of fans, no commentary"},
+  "groan_1":      {"secs": 3,  "loop": false, "prompt": "Football crowd groaning in frustration and disappointment as their team misses an easy chance, thousands of fans, no commentary"},
+  "groan_2":      {"secs": 3,  "loop": false, "prompt": "Exasperated groan and sighs from a football stadium crowd after a wasted opportunity, thousands of fans, no commentary"},
+  "applause":     {"secs": 5,  "loop": false, "prompt": "Warm applause from a football stadium crowd, thousands of fans clapping in appreciation, no cheering, no commentary"},
+  "boo":          {"secs": 4,  "loop": false, "prompt": "Football crowd booing and whistling at a foul on their player, angry jeers from thousands of home fans, no commentary"},
+  "tackle":       {"secs": 3,  "loop": false, "prompt": "Football crowd cheering a crunching tackle won by the home team, a short loud cheer from thousands of fans, no commentary"},
+  "chant_1":      {"secs": 12, "loop": false, "prompt": "Thousands of English football fans singing a rhythmic wordless chant together in a stadium, clapping along, echoing, no recognisable lyrics, no commentary"},
+  "chant_2":      {"secs": 12, "loop": false, "prompt": "English football crowd chanting in unison with rhythmic handclaps and a drum in a stadium, call and response between stands, no recognisable lyrics, no commentary"},
+  "ft_cheer":     {"secs": 6,  "loop": false, "prompt": "Football stadium crowd cheering and applauding at the final whistle after a home win, thousands of happy fans, no commentary"},
+  "whistle_short":{"secs": 1,  "loop": false, "prompt": "A single short sharp blast of a football referee's whistle, close up, no crowd"},
+  "whistle_ht":   {"secs": 2,  "loop": false, "prompt": "A football referee blowing two short blasts on a whistle for half time, close up, no crowd"},
+  "whistle_ft":   {"secs": 3,  "loop": false, "prompt": "A football referee blowing three long blasts on a whistle for full time, close up, no crowd"}
+ }
+}
