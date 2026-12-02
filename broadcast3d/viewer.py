@@ -1567,17 +1567,12 @@ def _viewer_cam_tv(self, fr, bx, by, dt):
     tilt = 0.0
     cel = fr.get("c")
     r = fr.get("r")
-    if r and r[0] != "offside" and 0 <= r[1] < len(fr["p"]) and not cel:
-        self.r_t = getattr(self, "r_t", 0.0) + dt         # (a dead ball: a close look at the taker as he
-    else:                                               #  sets it up, then back out before he takes it)
-        self.r_t = 0.0
-    if 0.5 < self.r_t < 3.0 and to_world(fr["p"][r[1]][0], fr["p"][r[1]][1])[1] > -HY + 10:
-        tx, ty = to_world(fr["p"][r[1]][0], fr["p"][r[1]][1])          # (not right under the gantry: the
-        fov, tilt = 21.0, 1.0                                           #  dugout roofs are in the way)
-    if cel and 0 <= cel[1] < len(fr["p"]):              # (a goal: on to the scorer, closer)
-        sx_, sy_ = to_world(fr["p"][cel[1]][0], fr["p"][cel[1]][1])
-        tx, ty, fov, tilt = sx_, sy_, 17.0, 1.0
-    tx = max(-TV_REACH, min(TV_REACH, tx)) if not cel else max(-(HX - 2.0), min(HX - 2.0, tx))   # (a scorer by the corner flag: right on him)
+    # (2 Dec, Jay: the close-ups on the taker at a dead ball and on the scorer after a goal are off - the models
+    #  aren't good enough to look at that closely yet.  The code's kept in broadcast3d/shelved/closeups.py.)
+    self.r_t = 0.0
+    if cel and 0 <= cel[1] < len(fr["p"]):              # (a goal: the engine's put the ball back on the centre spot,
+        tx, ty = to_world(fr["p"][cel[1]][0], fr["p"][cel[1]][1])   #  so stay with the scorer and his team-mates - the
+    tx = max(-TV_REACH, min(TV_REACH, tx)) if not cel else max(-(HX - 2.0), min(HX - 2.0, tx))   # normal TV zoom)
     # a critically damped spring: smooth to start and to stop
     w = 1.7
     n = max(1, int(math.ceil(dt / 0.05)))               # (in small steps, however long the frame: steady)
@@ -1591,7 +1586,7 @@ def _viewer_cam_tv(self, fr, bx, by, dt):
             self.cx = c
         else:
             self.cy = c
-    self.cam_fov += (fov - self.cam_fov) * min(1.0, dt * (1.3 if cel or 0.5 < self.r_t < 3.0 else 0.9))
+    self.cam_fov += (fov - self.cam_fov) * min(1.0, dt * 0.9)
     self.cam_tilt += (tilt - self.cam_tilt) * min(1.0, dt * 1.2)
 
 
