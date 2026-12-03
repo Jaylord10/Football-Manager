@@ -291,6 +291,8 @@ class MatchEngine:
         the circle) and kick off after a moment.
         """
         import gameplay.set_pieces as set_pieces
+        self.ball._back = None          # (3 Dec: a goal-kick ball still being fetched when the half ended - gameplay/
+                                        #  ball_back.py - was shown, carried about by the keeper, all the next half)
         self.mechanics.reset_game(self.team0, self.team1, self.ball, self.ai)
         self.offside_system.offside_detected = False
         if conceding_team_id is not None:
@@ -424,13 +426,22 @@ class MatchEngine:
                          "words_said": dict(tab["options"]).get(key, key)}
         return self.ht_given
 
+    def _change_ends(self, swapped):
+        """The teams change ends (core/ends.py), and nothing worked out for the old ends is kept: the team shapes
+        worked out a moment ago, the smoothed ball spot the shapes follow."""
+        from core import ends
+        import ai.team_shape as team_shape
+        from ai.movement import reset_stable_ball
+        ends.set_swapped(swapped)
+        team_shape._cache.clear()
+        reset_stable_ball()
+
     def _start_second_half(self):
         self.match_state  = "second_half"
         self.half_elapsed = 0.0
         fatigue.half_time(self.team0 + self.team1)     # a breather at half-time
         self.subs.half_time(self.time_elapsed)          # changes at the break
-        from core import ends
-        ends.set_swapped(True)                          # (3 Dec, Jay: the teams change ends at half time)
+        self._change_ends(True)                         # (3 Dec, Jay: the teams change ends at half time)
         # The team that kicked off the first half doesn't kick off the second
         self._kickoff(conceding_team_id=getattr(self, "_first_kickoff", None))
 
@@ -467,8 +478,7 @@ class MatchEngine:
         self.match_state = which
         self.half_elapsed = 0.0
         self.subs.half_time(self.time_elapsed, 91 if which == "et_first" else 106)   # (changes at the break)
-        from core import ends
-        ends.set_swapped(which != "et_first")           # (extra time: the ends they started at, changing at its half)
+        self._change_ends(which != "et_first")          # (extra time: the ends they started at, changing at its half)
         if which == "et_first":
             self._kickoff()                             # a new toss
             self._et_kickoff = getattr(self, "_first_kickoff", 0)

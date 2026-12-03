@@ -801,6 +801,8 @@ def kickoff_spots(team_id, kicking, taker_role="ST1"):
         spots[taker_role] = centre + Vector2(back * KICKOFF_TAKER_BACK * M_TO_PX, 0)
         for r in other:
             side = _side(r)
+            if not ends.attacks_right(team_id):     # (his own left / right, whichever end - 3 Dec: it was the same
+                side = -side                        #  side of the pitch for both teams)
             spots[r] = centre + Vector2(back * KICKOFF_PARTNER_BACK * M_TO_PX, side * KICKOFF_PARTNER_SIDE * M_TO_PX)
     else:
         for r in strikers:

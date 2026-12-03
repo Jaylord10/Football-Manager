@@ -33,6 +33,17 @@ with contextlib.redirect_stdout(io.StringIO()):
     me.RL_ENABLED = False
     random.seed(1)
     e = me.MatchEngine(career=True)
+import core.ends as ends
+from config.constants import WIDTH, HEIGHT
+MIRROR = os.environ.get("FM_MIRROR") == "1"     # (3 Dec: every moment turned round, the teams at the other ends)
+ends.set_swapped(MIRROR)
+
+
+def _m(x, y, vec=False):
+    """A spot (or a speed / facing, vec=True) as it'd be with the teams at the other ends (turned 180 degrees)."""
+    if not MIRROR:
+        return Vector2(x, y)
+    return Vector2(-x, -y) if vec else Vector2(WIDTH - x, HEIGHT - y)
 
 
 def label(p):
@@ -46,16 +57,16 @@ def rebuild(w):
         p = by.get((q["team"], q["slot"]))
         if p is None:
             continue
-        p.pos = Vector2(q["x"], q["y"]); p.vel = Vector2(q["vx"], q["vy"])
+        p.pos = _m(q["x"], q["y"]); p.vel = _m(q["vx"], q["vy"], True)
         if q.get("fx") is not None:
-            p.facing = Vector2(q["fx"], q["fy"])
+            p.facing = _m(q["fx"], q["fy"], True)
         p.has_ball = False
         p._planned_run = None
         p._next_pos_update = 0.0
         p.target = Vector2(p.pos)
         p.is_active = True
     b = e.ball
-    b.pos = Vector2(w["ball"]["x"], w["ball"]["y"]); b.vel = Vector2(w["ball"]["vx"], w["ball"]["vy"])
+    b.pos = _m(w["ball"]["x"], w["ball"]["y"]); b.vel = _m(w["ball"]["vx"], w["ball"]["vy"], True)
     b.z, b.vz, b.is_dead, b.restart_type = 0.0, 0.0, False, None
     car = by[(w["carrier"]["team"], w["carrier"]["slot"])]
     b.owner = car; car.has_ball = True

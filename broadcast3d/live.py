@@ -70,6 +70,9 @@ def frame_from_engine(e):
           "p": [[round(p.pos.x, 1), round(p.pos.y, 1), round(p.facing.x, 3), round(p.facing.y, 3),
                  round(p.vel.length(), 1), p.state, int(getattr(p, "is_active", True)),
                  getattr(p, "dive_state", "") if p.role == "GK" else ""] for p in everyone]}
+    import core.ends as _ends
+    if _ends.swapped():
+        fr["sw"] = 1                                   # (the teams have changed ends - 3 Dec)
     if getattr(b, "_back", None) is not None:                                      # (a goal kick's ball being
         import gameplay.ball_back as ball_back                                     #  fetched: that's the one shown,
         fr["b"] = [round(v, 1) for v in ball_back.shown(b)]                    #  and the keeper carrying it has

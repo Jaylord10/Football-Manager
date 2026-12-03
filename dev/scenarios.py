@@ -13,6 +13,9 @@ with contextlib.redirect_stdout(io.StringIO()):
     import ai.scoreboard as sb
     from ai.team_shape import to_world
 sb.LOG_ON = True
+import core.ends as ends
+MIRROR = os.environ.get("FM_MIRROR") == "1"     # (3 Dec: every moment with the teams at the other ends - the same calls?)
+ends.set_swapped(MIRROR)
 sb.JUDGE_NOISE = (0.0, 0.0)
 sb.NOISE_FLOOR = 0.0
 
@@ -23,7 +26,7 @@ class P:
         self.pos = Vector2(to_world(team, a, l))
         self.vel = Vector2(0, 0)
         f = Vector2(1, 0) if facing is None else Vector2(math.cos(math.radians(facing)), math.sin(math.radians(facing)))
-        self.facing = f if team == 0 else -f
+        self.facing = f if ends.attacks_right(team) else -f
         self.attributes = {}
         self.state = "dribble"
         self.is_active = True

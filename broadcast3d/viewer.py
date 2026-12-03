@@ -1266,7 +1266,7 @@ class Viewer(ShowBase):
             if kind is None and getattr(p, "keeper", False) and fr["o"] == i and fr.get("gf") != i:   # (in his hands)
                 kind, t = "cradle", 0.5
             if kind is None and getattr(p, "keeper", False) and r and r[0] == "free_kick" and (i < 11) != (r[1] < 11):
-                gx = -HX if i < 11 else HX                                          # (a free kick near his goal:
+                gx = -HX if (i < 11) != bool(fr.get("sw")) else HX               # (a free kick near his goal:
                 if math.hypot(rbx - gx, rby) < 32:                                   #  setting up the wall)
                     kind, t = "point", (k % 150) / 30.0 - 0.4
                     if t > 1.6:
@@ -2166,7 +2166,8 @@ def _viewer_run_up(self, i, fr, wx, wy, fx, fy, sp, k, dt):
         return wx, wy, fx, fy, sp, pose
     s = st.setdefault(i, {"at": 0.0, "w": 0.0, "go": None})
     s["at"] += dt
-    sx = 1.0 if i < 11 else -1.0                                           # (the way his team attacks)
+    sx = (1.0 if i < 11 else -1.0) * (-1.0 if fr.get("sw") else 1.0)       # (the way his team attacks: "sw" once
+                                                                           #  they've changed ends, core/ends.py)
     tx, ty = {"corner_kick": (sx * (HX - 11.0), 0.0), "goal_kick": (0.0, 0.0)}.get(r[0], (sx * HX, 0.0))
     dx, dy = tx - bx, ty - by
     d = max(1e-3, math.hypot(dx, dy))
