@@ -60,6 +60,7 @@ PITCH_L, HALF_W = 110.0, 35.0
 GOAL_W = 7.32
 CARRY_M = 6.0              # m he runs with it, per decision
 CARRY_SPEED = 5.0          # m/s with the ball
+CLOSE_CONTROL_M = 4.0      # a man in front of the carrier this close: he carries it at close-control pace
 CARRY_ANGLES = (0, 35, -35, 70, -70)
 CARRY_LOST = 0.03          # lost per carry with nobody near (real: 3.1% of carries end dispossessed / miscontrol)
 CARRY_MIN_GAP = 2.5        # m: a man nearer than this - running with it is a take-on (or a shield), not a carry
@@ -1048,7 +1049,14 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
         mechanics.execute_clearance(carrier, ball, now, ck, aim, pressed)
     elif kind == "carry":
         ta, tl = tgt
-        speed = 1.0 if near_d > 4.0 else 0.85
+        # close control (85%) only with a man IN FRONT of him within 4 m; a man chasing from behind or level, he
+        # runs at his full dribbling speed (3 Dec, Jay: "i wouldnt like to try and catch mbappe whilst hes
+        # dribbling" - it slowed for anyone near, so a chaser got to him and he slowed even more)
+        go = Vector2(to_world(tid, ta, tl)) - carrier.pos
+        ahead = go.length_squared() > 1e-6 and any(
+            (o.pos - carrier.pos).length() <= CLOSE_CONTROL_M * M_TO_PX and (o.pos - carrier.pos).dot(go) > 0
+            for o in field_opps)
+        speed = 0.85 if ahead else 1.0
         mechanics.execute_dribble(carrier, to_world(tid, ta, tl), ball, now, speed_mult=speed)
         carrier.last_decision_time = now
     elif kind == "turn":

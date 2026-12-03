@@ -51,12 +51,18 @@ BRAKE_BASE        = 6.5          # m/s^2 braking...
 BRAKE_PER_POINT   = 0.12         # ...plus per Agility point (13 -> 8.1)
 TURN_BASE         = 4.5          # m/s^2 sideways acceleration...
 TURN_PER_POINT    = 0.22         # ...plus per Agility point (13 -> 7.4, i.e. ~53 deg/s at 8 m/s)
-DRIBBLE_ACCEL     = 0.85         # acceleration multiplier with the ball at feet
-DRIBBLE_TOP       = (0.92, 0.96) # with the ball he's never faster than this share of his top speed (Dribbling 1 ->
+DRIBBLE_ACCEL     = (0.80, 0.92) # acceleration multiplier with the ball at feet (Dribbling 1 -> 20; real average ~0.85:
+                                 # 10-16% slower over 5-20 m with the ball - J Hum Kinet 2025, 52 professionals)
+DRIBBLE_TOP       = (0.90, 0.97) # with the ball he's never faster than this share of his top speed (Dribbling 1 ->
                                  # 20).  Real: top speed dribbling ~6% (4-8%) below sprinting, acceleration ~15% worse
                                  # (Journal of Human Kinetics, "Effects of Dribbling Constraints on Sprint
                                  # Acceleration Performance", 2025).  30 Nov, Jay: "how fast can a player dribble?
-                                 # faster than a slow player without the ball?" - it was up to 104% of his sprint
+                                 # faster than a slow player without the ball?" - it was up to 104% of his sprint.
+                                 # 3 Dec, Jay: "dribblers now seem to be getting caught up with a bit fast... a 20
+                                 # dribbler should hardly reduce speed" - it was (0.92, 0.96) AND times a "dribbling
+                                 # efficiency" (0.80 + Dribbling/20 x 0.15): an average dribbler ran at ~88% even
+                                 # with nobody near, against the real ~94%.  Now just this: 90% -> 97%, ~94% at 12
+CARRY_RUN_MULT    = 0.85         # a dribble asked for at this pace or more is a run (no slowing to stop at its target)
 CHASE_BACK        = True         # a presser who isn't goal-side of a man running away from him sprints flat out
 
 MATE_ROOM         = 1.5          # m: a team-mate nearer than this, he eases away from him...
@@ -152,9 +158,8 @@ def intent_speed_ms(player, dist_m):
         return top * SPRINT_STATES[state]
     if state == "dribble":
         dribbling = _stat(player, "Dribbling")
-        efficiency = 0.80 + (dribbling / 20.0) * 0.15
         cap = DRIBBLE_TOP[0] + (DRIBBLE_TOP[1] - DRIBBLE_TOP[0]) * (dribbling - 1) / 19.0
-        return top * min(cap, efficiency * getattr(player, "_dribble_speed_mult", 1.0))
+        return top * cap * min(1.0, getattr(player, "_dribble_speed_mult", 1.0))
     if state == "shield":
         return top * getattr(player, "_dribble_speed_mult", 0.25)
     if state == "hold":
@@ -257,6 +262,12 @@ def step(player, dt, all_players=None):
                 bv = b.vel
                 along = (bv.x * tx + bv.y * ty) / (tt_len * M_TO_PX)   # m/s, + = rolling his way
                 end_speed = max(0.0, RECEIVE_MATCH_SHARE * along)
+        elif player.state == "dribble" and getattr(player, "_dribble_speed_mult", 1.0) >= CARRY_RUN_MULT:
+            # (a carry is a RUN with the ball, not "6 m and stop": he keeps going at his dribbling pace and his next
+            #  decision - a quarter to half a second away - says what's next.  It braked to stop at every 6 m
+            #  target, so nobody went faster than ~23 km/h with the ball - 3 Dec, Jay: "i wouldnt like to try and
+            #  catch mbappe whilst hes dribbling")
+            end_speed = want
         elif player.state == "press":
             # (closing down a man on the move, his spot moves with him: he only eases off to the man's own pace,
             #  not to a standstill - 30 Nov, Jay: "they're stuck on his shoulder and can't break forward")
@@ -313,7 +324,8 @@ def step(player, dt, all_players=None):
     top_px = top * M_TO_PX
     accel = (ACCEL_BASE + ACCEL_PER_POINT * _stat(player, "Acceleration")) * M_TO_PX
     if has_ball and now >= getattr(player, "_burst_until", 0.0):
-        accel *= DRIBBLE_ACCEL          # (not while bursting past a beaten defender)
+        dr = _stat(player, "Dribbling")  # (not while bursting past a beaten defender)
+        accel *= DRIBBLE_ACCEL[0] + (DRIBBLE_ACCEL[1] - DRIBBLE_ACCEL[0]) * (dr - 1) / 19.0
     accel *= max(0.0, 1.0 - ACCEL_FADE * min(1.0, speed / max(top_px, 1.0)))
     accel *= _fatigue.accel_factor(player)
     accel *= ACCEL_MIN_SHARE + (1 - ACCEL_MIN_SHARE) * e
