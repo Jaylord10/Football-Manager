@@ -26,6 +26,8 @@ import pygame
 SHOW = {"welcome": (5.0, 22.0), "xi": (7.0, 20.0), "key": (6.0, 30.0)}   # (at least, at most) seconds each
 QUIET = {"welcome": 5.0, "xi": 8.0, "key": 9.0}       # each one's time when nothing's said
 AFTER = 0.7                                           # s after the last word before the next picture
+SHOW_WORDS = False                                    # the co-commentator's words under the man to watch (3 Dec,
+                                                      #  Jay: "lets not have the words underneath")
 
 _cache = {}
 
@@ -328,7 +330,7 @@ class Prematch:
             t = _font(max(18, H // 28)).render(s, True, (225, 228, 235))
             screen.blit(t, (tx, ty))
             ty += t.get_height() + 8
-        if self.caption:                                              # (what the co-commentator says)
+        if self.caption and SHOW_WORDS:                               # (what the co-commentator says)
             self._caption(screen, self.caption, fy + size + 18)
 
     def _caption(self, screen, text, y):
