@@ -1462,6 +1462,44 @@
      "text": "A real old head. The younger players learn so much just from being around him, on the pitch and off it."
     }
    ]
+  },
+  "intro_me": {
+   "voice": "comm",
+   "lines": [
+    {
+     "id": "intro_me_1",
+     "text": "I'm John Ashcroft, and alongside me in the gantry is the former England striker and Holloway Vale legend, Terry Fairweather."
+    },
+    {
+     "id": "intro_me_2",
+     "text": "John Ashcroft with you, and joining me in the gantry, a man who scored goals for fun for Holloway Vale and England, Terry Fairweather."
+    },
+    {
+     "id": "intro_me_3",
+     "text": "I'm John Ashcroft, and as ever, I'm joined in the gantry by the former England centre forward, Terry Fairweather."
+    }
+   ]
+  },
+  "intro_co": {
+   "voice": "co",
+   "lines": [
+    {
+     "id": "intro_co_1",
+     "text": "Cheers, John. Great to be here, and I've got a feeling this one's going to be a cracker."
+    },
+    {
+     "id": "intro_co_2",
+     "text": "Thanks, John. Lovely to be back in the gantry. Should be a smashing game, this."
+    },
+    {
+     "id": "intro_co_3",
+     "text": "Cheers, John. You can feel the buzz around the ground already. I can't wait to get going."
+    },
+    {
+     "id": "intro_co_4",
+     "text": "Thank you, John. Proper old-fashioned atmosphere today. Let's hope the football lives up to it."
+    }
+   ]
   }
  }
 }

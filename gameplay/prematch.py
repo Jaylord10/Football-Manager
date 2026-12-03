@@ -23,7 +23,7 @@ import time
 
 import pygame
 
-SHOW = {"welcome": (5.0, 22.0), "xi": (7.0, 20.0), "key": (6.0, 30.0)}   # (at least, at most) seconds each
+SHOW = {"welcome": (5.0, 40.0), "xi": (7.0, 20.0), "key": (6.0, 30.0)}   # (at least, at most) seconds each
 QUIET = {"welcome": 5.0, "xi": 8.0, "key": 9.0}       # each one's time when nothing's said
 AFTER = 0.7                                           # s after the last word before the next picture
 SHOW_WORDS = False                                    # the co-commentator's words under the man to watch (3 Dec,
@@ -108,6 +108,9 @@ class Prematch:
                     c._line("welcome_where") + [("comm",) + c.clubs[0]] + c._line("welcome_v") + \
                     [("comm",) + c.clubs[1]]
             said.append(parts)
+            if c is not None:                    # (3 Dec, Jay: the commentators introduce themselves - John
+                said.append(c._line("intro_me")) #  Ashcroft and Terry Fairweather)
+                said.append(c._line("intro_co"))
         elif kind == "xi":
             if c is not None:
                 neutral = self.data.get("neutral")
