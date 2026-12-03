@@ -41,6 +41,10 @@ CUT_FROM = 7               # a call this important cuts off anything less import
 STALE = ((8, 8.0), (5, 2.5), (0, 1.3))   # (priority from, s): a call older than this (on the picture) is dropped
 SPEED_MIN_PRI = ((5, 9), (3, 7), (0, 0))  # (match speed above, only calls this important): fast-forward = big moments
 GAP = 0.08                 # s between the parts of one call ("Hayes" ... "Shoots!")
+TRIM = (0.015, 0.04, 0.08) # (3 Dec, Jay: "the gaps in between the words are slightly too long") every clip has about
+                           # 0.1 s of silence before the words and 0.3 s after (measured on his clips): it's cut as
+                           # each one's loaded - quieter than this (of full volume) is silence; this much is kept
+                           # before the first sound and after the last (a soft "h" or "s")
 CO_AFTER = 1.2             # s of quiet after the commentator before the co-commentator speaks...
 CO_STALE = 12.0            # ...as long as it's within this long of the moment
 THROUGH = (0.5, 15.0)      # "played through!": half the balls in behind (ending in their third) of 15 m+
@@ -86,6 +90,29 @@ def name_parts(players):
 def _surname(p):
     full = str(getattr(p, "name", "") or "").strip()
     return full.split()[-1] if full else ""
+
+
+def trim(snd):
+    """The clip without the silence ElevenLabs leaves before and after the words (TRIM) - so the parts of a call run
+    on like speech ("welcome to Kiln Lane, where it's...").  The clip as it was if anything goes wrong."""
+    try:
+        import numpy as np
+        import pygame
+        a = pygame.sndarray.array(snd)
+        freq = pygame.mixer.get_init()[0]
+        lvl = np.abs(a.astype(np.int32))
+        if lvl.ndim > 1:
+            lvl = lvl.max(axis=1)
+        loud = np.nonzero(lvl > TRIM[0] * 32767)[0]
+        if len(loud) == 0:
+            return snd
+        a0 = max(0, int(loud[0] - TRIM[1] * freq))
+        a1 = min(len(lvl), int(loud[-1] + TRIM[2] * freq))
+        if a1 - a0 < freq * 0.1 or (a0 == 0 and a1 == len(lvl)):
+            return snd
+        return pygame.sndarray.make_sound(np.ascontiguousarray(a[a0:a1]))
+    except Exception:
+        return snd
 
 
 class Commentary:
@@ -483,7 +510,7 @@ class Commentary:
             if os.path.exists(path):
                 try:
                     import pygame
-                    snd = pygame.mixer.Sound(path)
+                    snd = trim(pygame.mixer.Sound(path))
                 except Exception:
                     snd = None
             self.sounds[k] = snd
