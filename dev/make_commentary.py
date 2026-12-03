@@ -140,9 +140,59 @@ def wanted():
                     pre, rest = cid.split("_", 1)
                     names.append(("comm", pre + "x_" + rest, text.upper() + "!"))  # (excited: a goal, a shot)
     out += names
+    out += places()                                     # (3 Dec: the welcome - grounds, final cities, foreign clubs)
     for a in range(8):
         for b in range(a + 1):
             out.append(("comm", f"score_{a}_{b}", score_text(a, b) + "."))
+    return out
+
+
+def places():
+    """The pre-match welcome (3 Dec): every ground ("Kiln Lane."), the national stadium, the cities that host the
+    European finals - and the foreign clubs' names (you meet them in the cups; their players' names aren't made)."""
+    from gameplay.commentary import slug
+    out, seen = [], set()
+
+    def add(cid, text):
+        if cid not in seen:
+            seen.add(cid)
+            out.append(("comm", cid, text))
+    grounds = []
+    cdir = os.path.join(W, "data", "world", "clubs")
+    for f in sorted(os.listdir(cdir)):
+        if f.endswith(".json"):
+            try:
+                g = (json.load(open(os.path.join(cdir, f), encoding="utf-8")).get("ground") or {}).get("name")
+            except ValueError:
+                g = None
+            if g:
+                grounds.append(g)
+    try:
+        grounds += list(json.load(open(os.path.join(W, "data", "world", "grounds.json"),
+                                       encoding="utf-8"))["grounds"].values())
+    except (OSError, ValueError, KeyError):
+        pass
+    try:
+        from career import cups
+        grounds.append(cups.VENUE)                       # ("the National Bowl")
+        grounds += list(cups.FINAL_CITIES)
+    except Exception:
+        pass
+    for g in grounds:
+        add("ground_" + slug(g), g + ",")                # (a comma: the voice carries on - "where it's...")
+    foreign = []
+    for f in ("es_clubs.csv", "de_clubs.csv", "it_clubs.csv"):
+        try:
+            foreign += [r["name"] for r in csv.DictReader(open(os.path.join(W, "data", "world", f), encoding="utf-8"))]
+        except OSError:
+            pass
+    try:
+        from career import europe
+        foreign += [n for n, _c, _l in europe.CONTINENT] + [n for n, _c, _l in europe.SOUTH]
+    except Exception:
+        pass
+    for n in foreign:
+        add("club_" + slug(short(n)), short(n) + ".")
     return out
 
 

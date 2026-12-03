@@ -228,6 +228,17 @@ def _view_env(career, home_id):
     os.environ.pop("FM_3D_GROUND", None)            # (the home club's own ground - watch_playoff: the final)
 
 
+def _prematch_env(career, home, away, extra=None, venue=None):
+    """The build-up before kick-off (3 Dec - career/prematch.py, gameplay/prematch.py): the welcome, the line-ups
+    and the key men.  Without it (something missing) the match just starts as before."""
+    from career import prematch
+    path = prematch.write(career, home, away, os.path.join(CONFIG_DIR, "prematch"), extra=extra, venue=venue)
+    if path:
+        os.environ["FM_PREMATCH"] = path
+    else:
+        os.environ.pop("FM_PREMATCH", None)
+
+
 def watch(career, home, away, matchday):
     """Play the match in the game window.  Returns (result, quit_requested)."""
     me_id = career["my_club"]
@@ -241,6 +252,7 @@ def watch(career, home, away, matchday):
     me.RL_ENABLED = False
     me.HALF_DURATION_REAL = HALF_SECONDS
     _view_env(career, home)                 # (2D or 3D - V switches - and the light and weather)
+    _prematch_env(career, home, away)
     engine = me.MatchEngine(career=True)
     engine.run()
     career["match_view"] = engine.view_wanted                        # (remembered for next time)
@@ -275,6 +287,7 @@ def watch_friendly(career, f):
     me.RL_ENABLED = False
     me.HALF_DURATION_REAL = HALF_SECONDS
     _view_env(career, home["id"])                 # (2D or 3D - V switches - and the light and weather)
+    _prematch_env(career, home["id"], away["id"], extra=extra)
     engine = me.MatchEngine(career=True)
     engine.run()
     career["match_view"] = engine.view_wanted                        # (remembered for next time)
@@ -312,6 +325,8 @@ def watch_playoff(career, m):
         os.environ["FM_3D_GROUND"] = "national"
         os.environ["FM_3D_CROWD"] = "1"
         os.environ["FM_3D_ATTENDANCE"] = "85862"       # (the 2024 Championship play-off final crowd - Wikipedia)
+    from career import cups
+    _prematch_env(career, m["home"], m["away"], venue=cups.VENUE if m.get("round") == "final" else None)
     engine = me.MatchEngine(career=True)
     engine.run()
     career["match_view"] = engine.view_wanted                        # (remembered for next time)
@@ -350,6 +365,11 @@ def watch_cup(career, m):
     me.RL_ENABLED = False
     me.HALF_DURATION_REAL = HALF_SECONDS
     _view_env(career, m["home"])                 # (2D or 3D - V switches - and the light and weather)
+    venue = None
+    if m.get("neutral"):                         # (a final: the national stadium - or a European final's city)
+        v = cups.venue(career, cups.comp_of(career, m))
+        venue = v[len("The final in "):] if v.startswith("The final in ") else cups.VENUE
+    _prematch_env(career, m["home"], m["away"], extra=extra, venue=venue)
     engine = me.MatchEngine(career=True)
     engine.run()
     career["match_view"] = engine.view_wanted                        # (remembered for next time)

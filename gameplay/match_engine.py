@@ -203,6 +203,12 @@ class MatchEngine:
             except Exception as ex:
                 print("[crowd] off:", ex)
                 self.crowd = None
+        # (3 Dec) The build-up before kick-off (gameplay/prematch.py): the welcome, the line-ups, the key men - in 2D
+        # and 3D; the match doesn't kick off till it's done (and the 3D's ready)
+        self.prematch = None
+        if career:
+            from gameplay import prematch
+            self.prematch = prematch.load(self)
         self.radar3d = os.environ.get("FM_3D_RADAR", "1") == "1"   # (the mini pitch on the 3D picture: M)
         self.names3d = os.environ.get("FM_3D_NAMES", "0") == "1"   # (names over their heads: N)
         self.quality3d = os.environ.get("FM_3D_QUALITY", "auto")   # (3D quality: Q)
@@ -253,8 +259,15 @@ class MatchEngine:
     SHEETS_MIN = 10.0    # seconds: the team sheets stay up at least this long before kick-off (both teams' -
                          #  rendering/teamsheet.SHOW_EACH each - if the 3D's quick)
 
+    def _prematch_on(self):
+        """The build-up's still going (before the kick-off)."""
+        return self.prematch is not None and not self.prematch.done and self.time_elapsed <= 0.0
+
     def _sheets_holding(self):
-        """True while the team sheets are up before kick-off and haven't had SHEETS_MIN yet."""
+        """True while the team sheets are up before kick-off and haven't had SHEETS_MIN yet - or, in a career
+        match, while the build-up's still going."""
+        if self.prematch is not None:
+            return self._prematch_on()
         return (self.time_elapsed <= 0.0 and self._sheets_t0 is not None
                 and time.perf_counter() - self._sheets_t0 < self.SHEETS_MIN)
 
@@ -510,6 +523,8 @@ class MatchEngine:
                 self.commentary.tick(self)
             if self.crowd is not None:
                 self.crowd.tick(self)
+            if self._prematch_on():
+                self.prematch.update(self)
             if self.subs.ask is not None and self.sub_panel is None:
                 # One of your players is injured: stop and let you choose his replacement
                 from rendering.sub_panel import SubPanel
@@ -528,6 +543,9 @@ class MatchEngine:
                 self._render(flip=False)
                 self.ht_panel.draw(self.window, self)
                 pygame.display.flip()
+                continue
+            if self._prematch_on() and not self._3d_on():
+                self._render()                                # (2D: the build-up, then the kick-off)
                 continue
             if self.paused:
                 # Game clock is frozen while paused (it used to keep running,
@@ -1275,6 +1293,10 @@ class MatchEngine:
             # Before kick-off, while the 3D gets ready: the team sheets (for SHEETS_MIN at least)
             if self._sheets_t0 is None:
                 self._sheets_t0 = time.perf_counter()
+            if self.prematch is not None:
+                self.prematch.draw(self.screen, self, "Getting the 3D view ready" if pic is None and
+                                   self.prematch.done else None)
+                return list(self.score)
             from rendering import teamsheet
             teamsheet.draw(self.screen, self, "Getting the 3D view ready" if pic is None else "Kick-off",
                            time.perf_counter() - self._sheets_t0)
@@ -1370,6 +1392,9 @@ class MatchEngine:
     def _render(self, flip=True):
         score3d = self._draw_3d()
         now = self._shown_t                       # (the banners: at the moment the picture shows)
+        if score3d is None and self._prematch_on():
+            self.prematch.draw(self.screen, self)            # (2D: the build-up instead of the pitch)
+            score3d = list(self.score)
         if score3d is None:
             self.pitch_renderer.draw_pitch(self.screen)
 

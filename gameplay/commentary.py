@@ -425,6 +425,8 @@ class Commentary:
         shown = getattr(e, "_shown_t", e.time_elapsed) if clock is None else e.time_elapsed
         speed = getattr(e, "match_speed", 1) or 1
         min_pri = next(p for s, p in SPEED_MIN_PRI if speed > s)
+        if e.time_elapsed <= 0.0:                     # (the build-up before kick-off: everything's said)
+            min_pri = 0
         # drop old news
         self.queue = [q for q in self.queue if shown - q["t"] <= (CO_STALE if q["pri"] == PRI["co"] else
                                                                   next(s for p, s in STALE if q["pri"] >= p))

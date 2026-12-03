@@ -45,6 +45,25 @@ def profile(club):
     return _PROFILES[k]
 
 
+GROUNDS_FILE = os.path.join("data", "world", "grounds.json")
+_GROUNDS = None
+
+
+def ground_name(club):
+    """The club's ground ("Kiln Lane"): from its profile, or data/world/grounds.json for the clubs without one
+    yet (3 Dec - every club in the world has a ground now).  None if it's somehow neither."""
+    global _GROUNDS
+    pr = profile(club)
+    if pr and (pr.get("ground") or {}).get("name"):
+        return pr["ground"]["name"]
+    if _GROUNDS is None:
+        try:
+            _GROUNDS = json.load(open(GROUNDS_FILE, encoding="utf-8"))["grounds"]
+        except (OSError, ValueError, KeyError):
+            _GROUNDS = {}
+    return _GROUNDS.get(club.get("name", ""))
+
+
 def roll():
     global _ROLL
     if _ROLL is None:
