@@ -2,6 +2,7 @@ import random
 from pygame.math import Vector2
 from core.utils import distance, clamp
 from config.constants import *
+import core.ends as _ends
 
 def execute_through_ball(passer, receiver, ball, current_time, opponents=None):
     """
@@ -27,7 +28,7 @@ def execute_through_ball(passer, receiver, ball, current_time, opponents=None):
     if vision_stat > 25:
         vision_stat /= 5.0
 
-    attack_dir = Vector2(1, 0) if passer.team == 0 else Vector2(-1, 0)
+    attack_dir = Vector2(_ends.sign(passer.team), 0.0)
 
     if receiver.vel.length_squared() > 1.0:
         run_dir = receiver.vel.normalize()
@@ -52,8 +53,8 @@ def execute_through_ball(passer, receiver, ball, current_time, opponents=None):
     lead_m = min(lead_m, 8.0)
     
     # SAFETY CHECK: Don't lead the ball out of play
-    goal_x = WIDTH if passer.team == 0 else 0
-    if passer.team == 0:
+    goal_x = _ends.goal_x(passer.team)
+    if _ends.attacks_right(passer.team):
         distance_to_line = WIDTH - receiver.pos.x
     else:
         distance_to_line = receiver.pos.x

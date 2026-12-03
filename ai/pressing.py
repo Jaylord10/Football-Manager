@@ -118,6 +118,7 @@ COVER_INSIDE        = 3.0    # m: ...and this far inside him (towards the middle
 
 
 from core.stats import stat20 as _stat    # (cached: attributes never change during a match)
+import core.ends as _ends
 
 
 def _cost(p, carrier, d_goal_m):
@@ -151,7 +152,7 @@ def _press(state, team, opponents, ball, now, since_change):
     if not team:
         return None
     st = tactics.style(team[0].team)
-    sign = 1.0 if team[0].team == 0 else -1.0          # direction we attack
+    sign = _ends.sign(team[0].team)          # direction we attack
     own_goal = Vector2(0.0 if sign > 0 else WIDTH, HEIGHT / 2)
     candidates = [p for p in team if p.role != "GK" and getattr(p, "is_active", True)
                   and not p.has_ball and now >= getattr(p, "stagger_until", 0.0)]
@@ -359,7 +360,7 @@ def _block_and_cover(state, team, opponents, ball, now):
         state["_blocker"] = None
         return
     st = tactics.style(team[0].team)
-    sign = 1.0 if team[0].team == 0 else -1.0
+    sign = _ends.sign(team[0].team)
     own_goal = Vector2(0.0 if sign > 0 else WIDTH, HEIGHT / 2)
     dirg, d_goal = _goal_frame(carrier, own_goal)
     depth = abs(carrier.pos.x - own_goal.x) / M_TO_PX          # m up the pitch from our goal line

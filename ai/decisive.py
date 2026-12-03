@@ -4,6 +4,7 @@ from core.utils import distance, opponent_will_intercept, clamp
 from config.constants import WIDTH, HEIGHT, M_TO_PX, PASS_SPEED
 from ai.progression import can_dribble_to_goal
 from ai.vision import can_see_teammate, is_cross_situation
+import core.ends as _ends
 
 def evaluate_decisive_layer(carrier, opponents, teammates):
     """
@@ -41,7 +42,7 @@ def score_decisive_pass(carrier, teammates, opponents):
     best_target = None
     best_score = 0.0
     
-    goal_x = 0 if carrier.team == 1 else WIDTH
+    goal_x = 0 if not _ends.attacks_right(carrier.team) else WIDTH
     passing_stat = carrier.attributes.get("Passing", 10)
     vision_stat = carrier.attributes.get("Vision", 10) 
     
@@ -61,7 +62,7 @@ def score_decisive_pass(carrier, teammates, opponents):
             sorted_defs = sorted(opponents, key=lambda d: abs(d.pos.x - goal_x))
             if len(sorted_defs) > 1:
                 offside_line_x = sorted_defs[1].pos.x
-                if carrier.team == 1: 
+                if not _ends.attacks_right(carrier.team): 
                     if mate.pos.x <= offside_line_x + (1.0 * M_TO_PX): is_through = True
                 else: 
                     if mate.pos.x >= offside_line_x - (1.0 * M_TO_PX): is_through = True
@@ -108,13 +109,13 @@ SPOT_EVERY        = 1.0       # s: ...re-rolled this often per runner
 
 def _last_line_x(team, opponents):
     """x of the second-last opponent (the offside line) for a team attacking `team`'s way."""
-    xs = sorted((o.pos.x for o in opponents if getattr(o, "is_active", True)), reverse=(team == 0))
-    return xs[1] if len(xs) > 1 else (WIDTH if team == 0 else 0.0)
+    xs = sorted((o.pos.x for o in opponents if getattr(o, "is_active", True)), reverse=(_ends.attacks_right(team)))
+    return xs[1] if len(xs) > 1 else (WIDTH if _ends.attacks_right(team) else 0.0)
 
 
 def _runner_beating_line(runner, opponents):
     line = _last_line_x(runner.team, opponents)
-    sign = 1.0 if runner.team == 0 else -1.0
+    sign = _ends.sign(runner.team)
     behind_m = (line - runner.pos.x) * sign / M_TO_PX          # + = still behind (onside side of) the line
     fwd = runner.vel.x * sign / M_TO_PX
     return behind_m <= RUNNER_NEAR_LINE and fwd >= RUNNER_SPEED
@@ -122,7 +123,7 @@ def _runner_beating_line(runner, opponents):
 
 def _in_behind(point, team, opponents):
     line = _last_line_x(team, opponents)
-    sign = 1.0 if team == 0 else -1.0
+    sign = 1.0 if _ends.attacks_right(team) else -1.0
     return (point.x - line) * sign / M_TO_PX >= IN_BEHIND
 
 
@@ -194,11 +195,11 @@ def score_through_ball_opportunity(carrier, teammates, opponents):
 
 
 def score_decisive_dribble(carrier, opponents):
-    goal_pos = Vector2(WIDTH, HEIGHT/2) if carrier.team == 0 else Vector2(0, HEIGHT/2)
+    goal_pos = Vector2(_ends.goal_x(carrier.team), HEIGHT / 2)
     dist_to_goal = distance(carrier.pos, goal_pos) / M_TO_PX
     
     defenders_ahead = 0
-    if carrier.team == 0: 
+    if _ends.attacks_right(carrier.team): 
         defenders_ahead = len([d for d in opponents if d.pos.x > carrier.pos.x])
     else: 
         defenders_ahead = len([d for d in opponents if d.pos.x < carrier.pos.x])
@@ -351,7 +352,7 @@ def score_decisive_cross(carrier, teammates, opponents):
             n_def += 1
     score += clamp(NUMBERS_PER_MAN * (len(targets) - n_def), -NUMBERS_MAX, NUMBERS_MAX)
 
-    box = Vector2(WIDTH - 11 * M_TO_PX, HEIGHT / 2) if carrier.team == 0 else Vector2(11 * M_TO_PX, HEIGHT / 2)
+    box = Vector2(WIDTH - 11 * M_TO_PX, HEIGHT / 2) if _ends.attacks_right(carrier.team) else Vector2(11 * M_TO_PX, HEIGHT / 2)
     to_box = box - carrier.pos
     if to_box.length_squared() > 0:
         to_box = to_box.normalize()

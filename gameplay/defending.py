@@ -2,6 +2,7 @@ import random
 from pygame.math import Vector2
 from core.utils import distance, clamp
 from config.constants import *
+import core.ends as _ends
 
 # ===========================================================================
 # TACKLING
@@ -84,7 +85,7 @@ def handle_loose_balls(all_players, ball):
         if d > LOOSE_LOOK * M_TO_PX and p.team in best:
             continue
         if p.role == "GK":
-            box_l, box_r = (0, KEEPER_BOX_DEPTH + 20) if p.team == 0 else (WIDTH - KEEPER_BOX_DEPTH - 20, WIDTH)
+            box_l, box_r = (0, KEEPER_BOX_DEPTH + 20) if _ends.attacks_right(p.team) else (WIDTH - KEEPER_BOX_DEPTH - 20, WIDTH)
             if not (box_l <= ball.pos.x <= box_r):
                 continue
         spot = predict_intercept(p, ball) if d < LOOSE_LOOK * M_TO_PX else Vector2(ball.pos)

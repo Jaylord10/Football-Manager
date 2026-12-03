@@ -19,6 +19,7 @@ import math
 from pygame.math import Vector2
 from config.constants import WIDTH, HEIGHT, M_TO_PX, PASS_SPEED
 from core.utils import distance, clamp
+import core.ends as _ends
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -54,7 +55,7 @@ def execute_messi_action(action: int, player, ball, team, opponents,
             # Override: RL agent wants to dribble, but if we're inside the
             # penalty area shoot instead — the agent learned to run at the keeper
             # rather than slot it in, so we hard-override that bad habit here.
-            goal_pos = Vector2(WIDTH, HEIGHT / 2) if player.team == 0 else Vector2(0.0, HEIGHT / 2)
+            goal_pos = Vector2(_ends.goal_x(player.team), HEIGHT / 2)
             dist_m = (goal_pos - player.pos).length() / M_TO_PX
             if dist_m <= 16.5:
                 player.last_action_was_shot = True
@@ -92,7 +93,7 @@ def _move_to_space(player, ball, opponents):
     the attacking half, then nudge the y coordinate toward the biggest gap
     between defenders.
     """
-    if player.team == 0:
+    if _ends.attacks_right(player.team):
         # attacks right
         target_x = clamp(ball.pos.x + 12.0 * M_TO_PX,
                          WIDTH * 0.40, WIDTH - 8.0 * M_TO_PX)
@@ -122,7 +123,7 @@ def _move_to_space(player, ball, opponents):
 
 def _make_run_goal(player):
     """Sprint directly toward the penalty spot of the opposition goal."""
-    if player.team == 0:
+    if _ends.attacks_right(player.team):
         goal_x = WIDTH - 11.0 * M_TO_PX    # penalty spot
     else:
         goal_x = 11.0 * M_TO_PX
@@ -136,7 +137,7 @@ def _support_play(player, ball):
     Drop ~5 m behind the ball to offer a quick lay-off / pass option.
     Messi's false-9 movement — come short to receive and turn.
     """
-    if player.team == 0:
+    if _ends.attacks_right(player.team):
         drop_x = clamp(ball.pos.x - 5.0 * M_TO_PX, WIDTH * 0.10, WIDTH * 0.90)
     else:
         drop_x = clamp(ball.pos.x + 5.0 * M_TO_PX, WIDTH * 0.10, WIDTH * 0.90)
@@ -164,7 +165,7 @@ def _dribble_forward(player, ball, opponents, mechanics, current_time):
     Drive at goal picking the lane with the most space between defenders.
     Scans ±40° around the direct goal direction in 10° increments.
     """
-    if player.team == 0:
+    if _ends.attacks_right(player.team):
         goal_pos = Vector2(WIDTH, HEIGHT / 2)
     else:
         goal_pos = Vector2(0.0, HEIGHT / 2)
@@ -218,7 +219,7 @@ def _shoot(player, ball, mechanics, current_time, opponents=None):
     instead — this stops the RL agent learning that half-way shots can score
     due to a keeper that can't cover the distance in time.
     """
-    if player.team == 0:
+    if _ends.attacks_right(player.team):
         goal_pos = Vector2(WIDTH, HEIGHT / 2)
     else:
         goal_pos = Vector2(0.0, HEIGHT / 2)
@@ -249,7 +250,7 @@ def _pass_forward(player, ball, team, opponents, mechanics, current_time):
     for c in candidates:
         intercepted = opponent_will_intercept(player.pos, c.pos, opponents, PASS_SPEED)
         # Forward progress: positive = further toward opposition goal
-        fwd  = (c.pos.x - player.pos.x) * (1 if player.team == 0 else -1)
+        fwd  = (c.pos.x - player.pos.x) * (_ends.sign(player.team))
         prox = -distance(player.pos, c.pos) * 0.02
         s    = fwd + prox + (-50 if intercepted else 0)
         if s > best_score:

@@ -21,6 +21,7 @@ import random
 from pygame.math import Vector2
 from core.utils import distance, clamp
 from config.constants import *
+import core.ends as _ends
 
 
 # ---------------------------------------------------------------------------
@@ -126,7 +127,7 @@ def execute_shot(player, ball, current_time, opponents=None, shot_type=None):
     shot_type: None (choose automatically), "placed", "driven", "chip" or "penalty".
     opponents: pass the opposing team so pressure and the keeper's position count.
     """
-    goal_x = float(WIDTH) if player.team == 0 else 0.0
+    goal_x = _ends.goal_x(player.team)
     goal_centre = Vector2(goal_x, HEIGHT / 2)
     post_top = HEIGHT / 2 - GOAL_WIDTH / 2
     post_bottom = HEIGHT / 2 + GOAL_WIDTH / 2
@@ -225,7 +226,7 @@ def execute_shot(player, ball, current_time, opponents=None, shot_type=None):
     # ---------------------------------------------------------------- strike
     to_aim = aim - player.pos
     if to_aim.length_squared() == 0:
-        to_aim = Vector2(1, 0) if player.team == 0 else Vector2(-1, 0)
+        to_aim = Vector2(_ends.sign(player.team), 0.0)
     direction = to_aim.normalize().rotate(angle_err)
     dist_to_line_px = max(1.0, to_aim.length())
 

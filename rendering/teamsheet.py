@@ -7,6 +7,7 @@ import os
 import pygame
 
 from config.constants import WIDTH, HEIGHT
+import core.ends as _ends
 
 _cache = {}
 
@@ -161,7 +162,7 @@ def _shape_spot(p, team):
     except Exception:
         pass
     px, py = p.pos.x, p.pos.y                           # (anything unknown: where he is)
-    if team == 0:
+    if _ends.attacks_right(team):
         depth, lat = px / (WIDTH / 2), py / HEIGHT
     else:
         depth, lat = (WIDTH - px) / (WIDTH / 2), 1.0 - py / HEIGHT

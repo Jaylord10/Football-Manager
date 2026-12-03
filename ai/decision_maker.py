@@ -8,6 +8,7 @@ import ai.pressing as pressing
 import ai.urgency as urgency
 import ai.intercepts as intercepts
 from ai.rl_actions import execute_rl_action
+import core.ends as _ends
 
 # Restarts take as long as they do in real football - but the time is spent
 # walking into position, not standing still waiting for a timer.  Each restart
@@ -429,7 +430,7 @@ class AIDecisionMaker:
         keeper = next((p for p in team if p.role == "GK"), None)
         if keeper is not None and keeper is not taker:
             from config.constants import WIDTH, HEIGHT
-            keeper.target = Vector2(3.0 * M_TO_PX if keeper.team == 0 else WIDTH - 3.0 * M_TO_PX, HEIGHT / 2)
+            keeper.target = Vector2(3.0 * M_TO_PX if _ends.attacks_right(keeper.team) else WIDTH - 3.0 * M_TO_PX, HEIGHT / 2)
             keeper.state = "walk"
 
     # A corner: the men in the box don't stand still - the attackers walk and jog about their spots (a step away,

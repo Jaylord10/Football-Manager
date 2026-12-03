@@ -50,6 +50,7 @@ import random
 from collections import Counter
 from pygame.math import Vector2
 from config.constants import M_TO_PX, WIDTH, HEIGHT, GOAL_WIDTH, GRAVITY
+import core.ends as _ends
 
 # ---------------------------------------------------------------------------
 # TUNING  (metres, m/s, seconds, degrees; stats 1-20)
@@ -415,7 +416,7 @@ def _shoot_chance(p, ball):
     in_front = (110.0 - a) > 0.5 and abs(l) <= 0.9 * (110.0 - a) + 3.0
     if not in_front:
         return 0.0
-    goal = Vector2(WIDTH, HEIGHT / 2) if p.team == 0 else Vector2(0.0, HEIGHT / 2)
+    goal = Vector2(_ends.goal_x(p.team), HEIGHT / 2)
     d_goal = (goal - ball.pos).length() / M_TO_PX
     for dist, chance in SHOOT_CHANCE:
         if d_goal <= dist:
@@ -449,7 +450,7 @@ def _keeper(gk, ball, now, opponents, ai_system):
         _claim(gk, ball, now, ai_system)
         STATS["gk_catch"] += 1
         return
-    away = Vector2(1.0, 0.0) if gk.team == 0 else Vector2(-1.0, 0.0)
+    away = Vector2(_ends.sign(gk.team), 0.0)
     direction = away.rotate(random.uniform(-GK_PUNCH_TURN, GK_PUNCH_TURN))
     _strike(gk, ball, now, direction * random.uniform(*GK_PUNCH_SPEED), random.uniform(3.0, 7.0))
     ball.last_header = {"kind": "punch", "player": gk, "time": now}
@@ -487,7 +488,7 @@ def _header(p, ball, now, teammates, opponents, clean, challenged):
 
 
 def header_shot(p, ball, now, opponents, clean=True):
-    goal_x = float(WIDTH) if p.team == 0 else 0.0
+    goal_x = _ends.goal_x(p.team)
     post_top, post_bot = HEIGHT / 2 - GOAL_WIDTH / 2, HEIGHT / 2 + GOAL_WIDTH / 2
     heading = _stat(p, "Heading")
     q = _q(heading)
@@ -502,7 +503,7 @@ def header_shot(p, ball, now, opponents, clean=True):
     aim = Vector2(goal_x, (post_bot - inside) if side > 0 else (post_top + inside))
     to_aim = aim - ball.pos
     if to_aim.length_squared() < 1.0:
-        to_aim = Vector2(1.0 if p.team == 0 else -1.0, 0.0)
+        to_aim = Vector2(_ends.sign(p.team), 0.0)
     sd = SHOT_ANGLE_SD[0] + SHOT_ANGLE_SD[1] * (20.0 - heading)
     if not clean:
         sd *= 1.6
@@ -527,7 +528,7 @@ def _headed_clearance(p, ball, now, teammates, opponents, clean):
     kind, aim = clearance.plan(p, teammates, opponents, True)
     to_aim = aim - ball.pos
     if to_aim.length_squared() < 1.0:
-        to_aim = Vector2(1.0 if p.team == 0 else -1.0, 0.0)
+        to_aim = Vector2(_ends.sign(p.team), 0.0)
     sd = CLEAR_ANGLE_SD[0] + CLEAR_ANGLE_SD[1] * (20.0 - _stat(p, "Heading"))
     direction = to_aim.normalize().rotate(random.gauss(0.0, sd))
     speed = CLEAR_SPEED[0] + CLEAR_SPEED[1] * _stat(p, "Heading") + CLEAR_SPEED[2] * _stat(p, "Strength")
@@ -549,7 +550,7 @@ def _headed_clearance(p, ball, now, teammates, opponents, clean):
 
 
 def _headed_pass(p, ball, now, teammates, opponents, clean):
-    fwd = Vector2(1.0, 0.0) if p.team == 0 else Vector2(-1.0, 0.0)
+    fwd = Vector2(_ends.sign(p.team), 0.0)
     best, best_s = None, -1e9
     for m in teammates:
         if m is p or m.role == "GK" or not _active(m):

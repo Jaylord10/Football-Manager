@@ -47,6 +47,7 @@ import random
 from pygame.math import Vector2
 
 from config.constants import WIDTH, HEIGHT, M_TO_PX
+import core.ends as _ends
 
 ENABLED = os.environ.get("FM_DECIDE", "scoreboard") != "old"   # (the match engine sets it per match - B switches)
 LOG_ON = bool(os.environ.get("FM_DECISION_LOG"))
@@ -686,7 +687,7 @@ def decide(carrier, teammates, teammates_with_gk, opponents, field_opps, ball, n
             near_d, near_o = d, o
     pressed = near_d < PRESSED_M
     here_us, here_them = xt(ca, cl), xt_them(ca, cl)
-    goal_dir = Vector2(1, 0) if tid == 0 else Vector2(-1, 0)
+    goal_dir = Vector2(1, 0) if _ends.attacks_right(tid) else Vector2(-1, 0)
 
     # A shield he's just started: hold it a moment (shielding is slow and deliberate)
     if carrier.state == "shield" and now - getattr(carrier, "last_decision_time", -9) < 0.6:
@@ -1113,7 +1114,7 @@ def _closing_share(ca, cl, ang, opps, near_d):
 def _facing_vec(carrier):
     f = getattr(carrier, "facing", None)
     if f is None or f.length_squared() == 0:
-        f = carrier.vel if carrier.vel.length_squared() > 0 else Vector2(1 if carrier.team == 0 else -1, 0)
+        f = carrier.vel if carrier.vel.length_squared() > 0 else Vector2(_ends.sign(carrier.team), 0)
     return f.normalize()
 
 
@@ -1200,7 +1201,7 @@ def _behind(carrier, mate):
 def _facing_deg(carrier):
     """Which way he faces in his team's frame (deg: 0 = towards their goal, + = towards his right)."""
     f = _facing_vec(carrier)
-    if carrier.team == 1:
+    if not _ends.attacks_right(carrier.team):
         f = -f
     return round(math.degrees(math.atan2(f.y, f.x)), 0)
 

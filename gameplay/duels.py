@@ -118,6 +118,7 @@ STATS = Counter()     # ("takeon", player_name) / ("takeon_won", ...), ("tackle"
 
 
 from core.stats import stat20 as _stat    # (cached: attributes never change during a match)
+import core.ends as _ends
 
 
 def _clamp(x, lo, hi):
@@ -129,7 +130,7 @@ def _heading(p):
         return p.vel.normalize()
     if p.facing.length_squared() > 0:
         return p.facing.normalize()
-    return Vector2(1, 0) if p.team == 0 else Vector2(-1, 0)
+    return Vector2(_ends.sign(p.team), 0.0)
 
 
 # ---------------------------------------------------------------------------
@@ -259,7 +260,7 @@ def tackle_chance(d, carrier, now):
             p += FROM_SIDE
         elif approach < -0.4:
             p += FROM_FRONT
-    attack_x = 1.0 if carrier.team == 0 else -1.0
+    attack_x = _ends.sign(carrier.team)
     if carrier.facing.x * attack_x < -0.2:
         p += BACK_TO_GOAL
     if now - getattr(carrier, "last_received_time", -10.0) < JUST_RECEIVED_TIME:
@@ -285,12 +286,12 @@ def _commit_threshold(d, carrier, defenders, now=None):
         waited = now - d._engaged_since - IMPATIENCE_AFTER
         if waited > 0:
             t -= min(IMPATIENCE_MAX, IMPATIENCE_PER_S * waited)
-    own_goal_x = 0.0 if d.team == 0 else WIDTH
+    own_goal_x = _ends.own_goal_x(d.team)
     # Last man: nobody else between the carrier and our goal
     my_gap = abs(d.pos.x - own_goal_x)
     if not any(o is not d and abs(o.pos.x - own_goal_x) < my_gap for o in defenders):
         t += COMMIT_LAST_MAN
-    if (carrier.pos.x - WIDTH / 2) * (1 if d.team == 0 else -1) > 0:
+    if (carrier.pos.x - WIDTH / 2) * (_ends.sign(d.team)) > 0:
         t += COMMIT_HIGH_PRESS
     return t
 
@@ -314,7 +315,7 @@ def _tackle(d, carrier, ball, now, p_win):
 
 def _promising(carrier, defenders, beaten):
     """Was he through on goal?  Close enough, and no other defender goal-side of him."""
-    goal_x = WIDTH if carrier.team == 0 else 0.0
+    goal_x = _ends.goal_x(carrier.team)
     if abs(goal_x - carrier.pos.x) / M_TO_PX > BREAK_ZONE:
         return False
     return not any(o is not beaten and abs(goal_x - o.pos.x) < abs(goal_x - carrier.pos.x)

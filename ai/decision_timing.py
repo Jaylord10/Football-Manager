@@ -59,6 +59,7 @@ HURRY_ERROR    = 1.4           # ...and it's this much less accurate (gameplay/p
 
 
 from core.stats import stat20 as _stat    # (cached: attributes never change during a match)
+import core.ends as _ends
 
 
 def _lerp(lo_hi, stat):
@@ -182,7 +183,7 @@ class Deferred:
         delay = setup_time(player, "shot")
         from pygame.math import Vector2
         from config.constants import WIDTH, HEIGHT
-        delay = self._turn(player, delay, Vector2(float(WIDTH) if player.team == 0 else 0.0, HEIGHT / 2))
+        delay = self._turn(player, delay, Vector2(_ends.goal_x(player.team), HEIGHT / 2))
         self.queued = {"kind": "shot", "args": (player, ball, current_time, opponents),
                        "kw": {"shot_type": shot_type} if shot_type else {}, "at": self._now + delay}
         return True

@@ -46,6 +46,7 @@ from config.constants import WIDTH, HEIGHT, M_TO_PX
 from core.utils import distance, clamp
 import core.locomotion as locomotion
 import roles.library as role_library
+import core.ends as _ends
 
 # ---------------------------------------------------------------------------
 # TUNING (metres, seconds)
@@ -106,7 +107,7 @@ def _stat(p, name, default=10):
 
 
 def _attack_sign(team_id):
-    return 1.0 if team_id == 0 else -1.0
+    return 1.0 if _ends.attacks_right(team_id) else -1.0
 
 
 def _offside_line_x(attack_sign, opponents):

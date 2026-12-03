@@ -106,6 +106,7 @@ WORK_RATE_EFFECT  = 0.35   # Work Rate 20 -> x1.35 urgency, 10 -> x1.0, 1 -> x0.
 
 
 from core.stats import stat20 as _stat    # (cached: attributes never change during a match)
+import core.ends as _ends
 
 
 # Spots outside the 4-4-2 (config/slots.py) that attack like a wide man: a
@@ -155,7 +156,7 @@ def update_team(team, ball, in_possession, since_change, now=None):
     """
     if not team:
         return
-    sign = 1.0 if team[0].team == 0 else -1.0
+    sign = _ends.sign(team[0].team)
     trans = _clamp01(1.0 - since_change / TRANSITION_TIME)
 
     if in_possession:

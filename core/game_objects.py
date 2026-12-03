@@ -2,6 +2,7 @@ import pygame
 from pygame.math import Vector2
 from config.constants import *
 from core.utils import distance, clamp
+import core.ends as _ends
 import core.clock as game_clock
 import core.locomotion as locomotion
 import core.fatigue as fatigue
@@ -125,7 +126,7 @@ class Player:
         self.last_tackle_time = -10.0
         self.last_pass_time = -10.0
         self.name = role 
-        self.facing = Vector2(1, 0) if team == 0 else Vector2(-1, 0)
+        self.facing = Vector2(_ends.sign(team), 0)
         self.last_decision_time = 0.0
         self.current_run_type    = "hold"  # Off-ball run this player is executing
         self.run_committed_until = 0.0     # Don't pick a new run before this time
@@ -205,7 +206,7 @@ class Player:
                 self.pos += move; self.vel = move / max(delta_time, 1e-6)
             else:
                 self.vel = Vector2(0, 0)
-            self.facing = Vector2(1, 0) if self.team == 0 else Vector2(-1, 0)
+            self.facing = Vector2(_ends.sign(self.team), 0)
             fatigue.update(self, delta_time)
             return
 

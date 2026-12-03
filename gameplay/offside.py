@@ -2,6 +2,7 @@ import pygame
 from pygame.math import Vector2
 from core.utils import distance
 from config.constants import OFFSIDE_MARGIN, WIDTH, HEIGHT, FIELD_MARGIN, M_TO_PX
+import core.ends as ends
 
 class OffsideSystem:
     """
@@ -155,10 +156,8 @@ class OffsideSystem:
         snapshot = self.last_pass_snapshot
         
         # Where's the goal we're attacking?
-        if attacker_team_id == 0:
-            goal_x = WIDTH  # Blue attacks Right →
-        else:
-            goal_x = 0  # Red attacks Left ←
+        goal_x = ends.goal_x(attacker_team_id)      # (core/ends.py - they change ends at half time)
+        right = ends.attacks_right(attacker_team_id)
         
         # Get all defender positions from the snapshot
         defender_positions = snapshot['defenders']
@@ -182,7 +181,7 @@ class OffsideSystem:
             # ==============================================================
             # CHECK 1: Are they ahead of the ball?
             # ==============================================================
-            if attacker_team_id == 0:  # Blue attacking Right
+            if right:  # attacking right
                 ahead_of_ball = attacker_pos.x > (ball_pos.x + OFFSIDE_MARGIN)
             else:  # Red attacking Left
                 ahead_of_ball = attacker_pos.x < (ball_pos.x - OFFSIDE_MARGIN)
@@ -198,7 +197,7 @@ class OffsideSystem:
             
             for def_pos in defender_positions:
                 # Is this defender between the attacker and the goal?
-                if attacker_team_id == 0:  # Blue attacking Right
+                if right:  # attacking right
                     if def_pos.x > attacker_pos.x:
                         defenders_between += 1
                 else:  # Red attacking Left
@@ -217,7 +216,7 @@ class OffsideSystem:
                 # (the last defender = GK, sorted_defs[0]; the second-last
                 # outfield defender = sorted_defs[1] — that's the offside line).
                 if defender_positions:
-                    if attacker_team_id == 0:
+                    if right:
                         sorted_defs = sorted(defender_positions, key=lambda p: p.x, reverse=True)
                     else:
                         sorted_defs = sorted(defender_positions, key=lambda p: p.x)

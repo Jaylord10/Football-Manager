@@ -29,6 +29,7 @@ import random
 from pygame.math import Vector2
 from core.utils import distance, clamp
 from config.constants import M_TO_PX, HEIGHT, WIDTH, GOAL_WIDTH, GOAL_HEIGHT, GRAVITY
+import core.ends as _ends
 
 
 # ---------------------------------------------------------------------------
@@ -107,7 +108,7 @@ def _stat(keeper, name):
 
 def _heading_off_target(keeper, ball):
     """Straight-line prediction: will the ball cross the goal line outside the frame?"""
-    goal_x = 0.0 if keeper.team == 0 else float(WIDTH)
+    goal_x = _ends.own_goal_x(keeper.team)
     vx = ball.vel.x
     if abs(vx) < 1.0 or (goal_x - ball.pos.x) * vx <= 0:
         return False                      # not travelling towards this goal line
@@ -166,7 +167,7 @@ def _claim(keeper, ball, current_time, ai_system, feet=False):
 
 
 def _parry(keeper, ball, current_time, speed_ms):
-    away_x = 1.0 if keeper.team == 0 else -1.0       # team 0 defends x = 0
+    away_x = _ends.sign(keeper.team)       # team 0 defends x = 0
     side = 1.0 if ball.pos.y >= HEIGHT / 2 else -1.0  # push it towards the nearer post / wide
     deflect = Vector2(away_x * random.uniform(0.2, 0.7), side * random.uniform(0.6, 1.0)).normalize()
     rebound = speed_ms * random.uniform(0.30, 0.55) * M_TO_PX
@@ -181,8 +182,8 @@ def _parry(keeper, ball, current_time, speed_ms):
 def _tip_behind(keeper, ball, current_time, speed_ms, z_m):
     """Fingertips round the post, or over the bar: it goes out for a corner."""
     import math
-    goal_x = 0.0 if keeper.team == 0 else float(WIDTH)   # team 0 defends x = 0
-    out_dir = -1.0 if keeper.team == 0 else 1.0           # towards (and over) his goal line
+    goal_x = _ends.own_goal_x(keeper.team)   # team 0 defends x = 0
+    out_dir = -_ends.sign(keeper.team)           # towards (and over) his goal line
     top, bottom = HEIGHT / 2 - GOAL_WIDTH / 2, HEIGHT / 2 + GOAL_WIDTH / 2
     if z_m > TIP_OVER_HEIGHT:
         # Over the bar: it loops up and drops behind the goal
@@ -313,7 +314,7 @@ def take_off(keeper, current_time):
     where the ball will pass him, as far as he can get at full stretch; the dive is fixed from here."""
     start = Vector2(keeper.pos)
     vec = keeper.dive_target - start
-    fwd = 1.0 if keeper.team == 0 else -1.0                     # (team 0 defends x = 0)
+    fwd = _ends.sign(keeper.team)                     # (team 0 defends x = 0)
     if vec.x * fwd < 0:
         vec.x = 0.0
     full = keeper.dive_com_max * M_TO_PX

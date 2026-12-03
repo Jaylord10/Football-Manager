@@ -8,6 +8,7 @@ import math
 from pygame.math import Vector2
 from core.utils import distance, clamp, opponent_will_intercept
 from config.constants import *
+import core.ends as _ends
 
 
 # =============================================================================
@@ -412,7 +413,7 @@ def choose_first_touch_intent(receiver, context, opponents):
 def choose_push_direction(receiver, pressure_dir, exit_lanes, opponents):
     """Choose direction for PUSH touch."""
     
-    goal_pos = Vector2(WIDTH, HEIGHT/2) if receiver.team == 0 else Vector2(0, HEIGHT/2)
+    goal_pos = Vector2(_ends.goal_x(receiver.team), HEIGHT / 2)
     to_goal = (goal_pos - receiver.pos).normalize()
     
     for lane in exit_lanes['safe_touch_lanes']:

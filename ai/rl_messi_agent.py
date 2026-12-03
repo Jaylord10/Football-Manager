@@ -33,6 +33,7 @@ import random
 import shutil
 
 from ai.rl_learning import TDLearningMixin, ALGO_VERSION
+import core.ends as _ends
 
 # ── Action space ──────────────────────────────────────────────────────────────
 NUM_ACTIONS  = 8
@@ -115,7 +116,7 @@ class RLMessiAgent(TDLearningMixin):
             def_close = 2   # free
 
         # Distance to opposition goal → 3 buckets
-        goal_x = float(WIDTH) if self.team_id == 0 else 0.0
+        goal_x = _ends.goal_x(self.team_id)
         dist_to_goal = abs(player.pos.x - goal_x)
         if dist_to_goal < 15.0 * M_TO_PX:
             goal_dist = 0   # in or near the box — shooting range

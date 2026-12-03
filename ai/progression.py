@@ -10,6 +10,7 @@ from ai.threat import calculate_receiver_threat, calculate_carrier_threat
 
 # 🆕 IMPORT THE NEW SMART DRIBBLING SYSTEM!
 from ai.smart_dribbling import calculate_smart_dribble_target, calculate_dribble_speed
+import core.ends as _ends
 
 # =============================================================================
 # ROLE BEHAVIOUR TABLES
@@ -122,7 +123,7 @@ def score_progression_pass(carrier, teammates, opponents):
     best_target = None
     best_score = 0.0
     
-    attack_dir = Vector2(1, 0) if carrier.team == 0 else Vector2(-1, 0)
+    attack_dir = Vector2(_ends.sign(carrier.team), 0.0)
     
     for mate in teammates:
         # --- HARD RULE 1: Sanity Check ---
@@ -190,7 +191,7 @@ def score_progression_dribble(carrier, opponents):
     matching how real players behave.
     """
 
-    goal_pos = Vector2(WIDTH, HEIGHT/2) if carrier.team == 0 else Vector2(0, HEIGHT/2)
+    goal_pos = Vector2(_ends.goal_x(carrier.team), HEIGHT / 2)
 
     # STEP 1: Smart dribble target (best angle avoiding defenders)
     smart_target = calculate_smart_dribble_target(carrier, opponents, goal_pos)
@@ -236,7 +237,7 @@ def can_dribble_to_goal(carrier, opponents):
     Required by shooting.py
     Checks if path to goal is clear (no defenders in the way).
     """
-    goal_pos = Vector2(WIDTH, HEIGHT/2) if carrier.team == 0 else Vector2(0, HEIGHT/2)
+    goal_pos = Vector2(_ends.goal_x(carrier.team), HEIGHT / 2)
     dir_v = (goal_pos - carrier.pos).normalize()
     
     # Check 5 points along the path (5m, 10m, 15m, 20m, 25m ahead)
@@ -255,7 +256,7 @@ def should_dribble_forward(player, opponents):
     """
     Checks if it's safe to dribble forward (6m ahead is clear).
     """
-    goal_pos = Vector2(WIDTH, HEIGHT / 2) if player.team == 0 else Vector2(0, HEIGHT / 2)
+    goal_pos = Vector2(_ends.goal_x(player.team), HEIGHT / 2)
     to_goal = (goal_pos - player.pos)
     
     if to_goal.length() == 0:

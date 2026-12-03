@@ -21,6 +21,7 @@ Fed by MatchEngine.step() -> update(); read with table().
 """
 
 from config.constants import M_TO_PX, WIDTH, HEIGHT
+import core.ends as _ends
 
 BIG_CHANCE_M = 12.0
 BIG_CHANCE_FREE_M = 2.0
@@ -88,7 +89,7 @@ class MatchStats:
             sh = si["shooter"]
             t = sh.team
             self.shots[t] += 1
-            gx = float(WIDTH) if t == 0 else 0.0
+            gx = _ends.goal_x(t)                            # (the goal he's shooting at - core/ends.py)
             opp = e.team1 if t == 0 else e.team0
             dist_goal = ((sh.pos.x - gx) ** 2 + (sh.pos.y - HEIGHT / 2) ** 2) ** 0.5 / M_TO_PX
             free = all((o.pos - sh.pos).length() > BIG_CHANCE_FREE_M * M_TO_PX

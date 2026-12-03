@@ -47,6 +47,7 @@ import math
 import random
 from pygame.math import Vector2
 from config.constants import M_TO_PX, WIDTH, HEIGHT, GOAL_WIDTH
+import core.ends as _ends
 
 # ---------------------------------------------------------------------------
 # TUNING  (metres, m/s, degrees, seconds)
@@ -128,7 +129,7 @@ def _zone_chance(a, l, table):
 
 
 def _own_goal(p):
-    return Vector2(0.0, HEIGHT / 2) if p.team == 0 else Vector2(float(WIDTH), HEIGHT / 2)
+    return Vector2(_ends.own_goal_x(p.team), HEIGHT / 2)
 
 
 def _facing_own_goal(p):
@@ -238,13 +239,13 @@ def plan(p, teammates, opponents, real_pressure):
 
 def _world(p, a, l):
     """Frame (m) -> world (px), NOT clamped to the pitch (a clearance can go out)."""
-    if p.team == 0:
+    if _ends.attacks_right(p.team):
         return Vector2(a * M_TO_PX, (l + HALF_W) * M_TO_PX)
     return Vector2((PITCH_L - a) * M_TO_PX, (HALF_W - l) * M_TO_PX)
 
 
 def _frame_dir(p, v):
-    return (v.x, v.y) if p.team == 0 else (-v.x, -v.y)
+    return (v.x, v.y) if _ends.attacks_right(p.team) else (-v.x, -v.y)
 
 
 def setup_time(p):

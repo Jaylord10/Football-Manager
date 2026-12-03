@@ -18,6 +18,7 @@ Action map:
 from pygame.math import Vector2
 from config.constants import WIDTH, HEIGHT, M_TO_PX, PASS_SPEED
 from core.utils import distance, clamp
+import core.ends as _ends
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -75,7 +76,7 @@ def _hold_role(player, ball, team, opponents, ball_cell):
 
     poss = ball.owner is not None and ball.owner.team == player.team
 
-    if player.team == 0:
+    if _ends.attacks_right(player.team):
         # Team 0 defends left (x=0).
         # ball_frac=0 → ball on our goal line; ball_frac=1 → ball on their goal line.
         ball_frac = clamp(ball.pos.x / WIDTH, 0.0, 1.0)
@@ -119,11 +120,11 @@ def _mark(player, opponents):
     Mark the nearest opposition attacker by positioning between them
     and our own goal, 2–3 m toward goal from the attacker.
     """
-    goal_x = 0.0 if player.team == 0 else float(WIDTH)
+    goal_x = _ends.own_goal_x(player.team)
     field_opps = [o for o in opponents if o.role != "GK"]
     if not field_opps:
         # No attackers visible – drop toward goal
-        player.target = Vector2(goal_x + (20 if player.team == 0 else -20),
+        player.target = Vector2(goal_x + (20 if _ends.attacks_right(player.team) else -20),
                                 player.pos.y)
         player.state  = "defend"
         return True
@@ -142,7 +143,7 @@ def _drop(player):
     Retreat to a very compact defensive position deep in our own half.
     The agent hugs the penalty-area edge at its current y.
     """
-    if player.team == 0:
+    if _ends.attacks_right(player.team):
         deep_x = WIDTH * 0.15
     else:
         deep_x = WIDTH * 0.85
@@ -173,7 +174,7 @@ def _pass_best(player, ball, team, opponents, mechanics, current_time):
     best_score = -9999
     for c in candidates:
         intercepted = opponent_will_intercept(player.pos, c.pos, opponents, PASS_SPEED)
-        fwd  = (c.pos.x - player.pos.x) * (1 if player.team == 0 else -1)
+        fwd  = (c.pos.x - player.pos.x) * (_ends.sign(player.team))
         prox = -distance(player.pos, c.pos) * 0.03
         intercept_penalty = -50 if intercepted else 0
         s = fwd + prox + intercept_penalty

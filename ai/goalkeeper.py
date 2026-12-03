@@ -7,6 +7,7 @@ import ai.progression as progression
 import ai.recycle as recycle
 import ai.actions as actions
 import ai.movement as movement
+import core.ends as _ends
 
 GK_HOLD = (1.5, 5.0)     # s a keeper holds it, with the ball in his hands, while his team gets out...
 GK_COUNTER_SCORE = 80.0  # ...unless a pass this good is on (a quick counter): then at once
@@ -20,7 +21,7 @@ GK_SPOT_RATE_RUSH = 9.0  # ...coming out to meet a man through on him
 
 
 def goal_line_centre(keeper):
-    return Vector2(0.0 if keeper.team == 0 else float(WIDTH), HEIGHT / 2)
+    return Vector2(_ends.own_goal_x(keeper.team), HEIGHT / 2)
 
 
 RUSH_FROM = 18.0   # m: a man clean through closer than this - the keeper comes out to meet him...
@@ -61,7 +62,7 @@ def update_goalkeeper(keeper, ball, current_time, team_has_possession, ball_cell
         theirs = (ball.owner is not None and ball.owner.team != keeper.team) or \
             (ball.owner is None and not ball.is_dead and getattr(ball, "last_toucher_team", keeper.team) != keeper.team)
         if theirs:
-            goal_centre = Vector2(0.0 if keeper.team == 0 else float(WIDTH), HEIGHT / 2)
+            goal_centre = Vector2(_ends.own_goal_x(keeper.team), HEIGHT / 2)
             to_ball = ball.pos - goal_centre
             dist_m = to_ball.length() / M_TO_PX
             if 0 < dist_m < 30.0:
@@ -107,16 +108,16 @@ def evaluate_dive(keeper, ball, current_time):
     if abs(ball.vel.x) < 1.0:
         return  # ball barely moving horizontally – no dive needed
 
-    goal_x = 0.0 if keeper.team == 0 else float(WIDTH)
+    goal_x = _ends.own_goal_x(keeper.team)
     if getattr(ball, "last_toucher_team", None) == keeper.team and keeper.dive_state == "idle":
         from gameplay.ricochet import is_ricochet
         if not is_ricochet(ball):
             return                                          # (one of his own playing it back to him)
 
     # Ball must be heading TOWARD this keeper's goal
-    if keeper.team == 0 and ball.vel.x >= 0:
+    if _ends.attacks_right(keeper.team) and ball.vel.x >= 0:
         return  # moving away from team-0 goal (left)
-    if keeper.team == 1 and ball.vel.x <= 0:
+    if not _ends.attacks_right(keeper.team) and ball.vel.x <= 0:
         return  # moving away from team-1 goal (right)
 
     # Time until ball reaches the goal line
@@ -157,7 +158,7 @@ def evaluate_dive(keeper, ball, current_time):
     z_kk = max(0.0, ball.z + ball.vz * t_k - 0.5 * GRAVITY * t_k ** 2)
     if abs(y_k - keeper.pos.y) < DIVE_NEEDED * M_TO_PX and keeper.dive_state == "idle":
         return                                               # (it's at him: no need to dive)
-    fwd = 1.0 if keeper.team == 0 else -1.0
+    fwd = _ends.sign(keeper.team)
     dive_target = Vector2(keeper.pos.x + fwd * DIVE_FORWARD * M_TO_PX, y_k)
     keeper.dive_height = z_kk / M_TO_PX
 

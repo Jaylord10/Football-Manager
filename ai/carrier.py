@@ -12,13 +12,14 @@ import ai.recycle as recycle
 
 import ai.actions as actions
 import ai.goalkeeper as gk_logic
+import core.ends as _ends
 
 def _looks_offside(carrier, mate, opponents):
     from gameplay.through_pass import is_offside_now
     if not is_offside_now(mate, carrier, opponents):
         return False
     # How far offside is he?  Clear offsides are always spotted.
-    sign = 1.0 if carrier.team == 0 else -1.0
+    sign = _ends.sign(carrier.team)
     xs = sorted((o.pos.x for o in opponents), reverse=(sign > 0))
     line_x = xs[1] if len(xs) >= 2 else xs[0]
     beyond_m = (mate.pos.x - line_x) * sign / M_TO_PX
@@ -120,7 +121,7 @@ def make_ball_carrier_decision(carrier, team, opponents, ball, current_time, mec
 
 def _control_touch(carrier, opponents, ball, now, mechanics, pressured):
     """His first touch: take it forward into space, or away from the man on him."""
-    goal = Vector2(WIDTH, HEIGHT / 2) if carrier.team == 0 else Vector2(0, HEIGHT / 2)
+    goal = Vector2(_ends.goal_x(carrier.team), HEIGHT / 2)
     direction = goal - carrier.pos
     if pressured:
         opp = min((o for o in opponents if o.role != "GK" and getattr(o, "is_active", True)),
@@ -178,7 +179,7 @@ def _decide(carrier, team, opponents, ball, current_time, mechanics):
     # ========================================================================
     if getattr(carrier, 'must_take_freekick', False):
         carrier.must_take_freekick = False
-        goal_pos = Vector2(WIDTH, HEIGHT / 2) if carrier.team == 0 else Vector2(0.0, HEIGHT / 2)
+        goal_pos = Vector2(_ends.goal_x(carrier.team), HEIGHT / 2)
         dist_m   = (goal_pos - carrier.pos).length() / M_TO_PX
         if dist_m <= 30.0:
             # In shooting range — strike at goal
@@ -205,7 +206,7 @@ def _decide(carrier, team, opponents, ball, current_time, mechanics):
     if getattr(carrier, 'must_cross_corner', False):
         carrier.must_cross_corner = False
         # Danger-zone centre: 8.25 m from the goal line, middle of the pitch.
-        if carrier.team == 0:
+        if _ends.attacks_right(carrier.team):
             danger_x = WIDTH - 8.25 * M_TO_PX
         else:
             danger_x = 8.25 * M_TO_PX
@@ -522,7 +523,7 @@ def _decide(carrier, team, opponents, ball, current_time, mechanics):
         # NO PRESSURE: Player is completely free — make a committed run.
         # Old code only looked 2 m ahead, producing hesitant creeping movement.
         # Now we stride 10 m toward goal, which looks purposeful and realistic.
-        goal_pos = Vector2(WIDTH, HEIGHT/2) if carrier.team == 0 else Vector2(0, HEIGHT/2)
+        goal_pos = Vector2(_ends.goal_x(carrier.team), HEIGHT / 2)
         direction = (goal_pos - carrier.pos).normalize()
         target = carrier.pos + direction * (10.0 * M_TO_PX)
         target.x = clamp(target.x, 0, WIDTH)
@@ -741,7 +742,7 @@ def _real_pressure(carrier, opponents):
 
 
 def _space_ahead(carrier, opponents):
-    goal = Vector2(WIDTH, HEIGHT / 2) if carrier.team == 0 else Vector2(0, HEIGHT / 2)
+    goal = Vector2(_ends.goal_x(carrier.team), HEIGHT / 2)
     to_goal = goal - carrier.pos
     if to_goal.length_squared() == 0:
         return 0.0, 0.0, to_goal
@@ -776,7 +777,7 @@ def _carry_target(carrier, opponents):
     if want < need:
         return None
     from ai.smart_dribbling import calculate_smart_dribble_target, calculate_dribble_speed
-    goal = Vector2(WIDTH, HEIGHT / 2) if carrier.team == 0 else Vector2(0, HEIGHT / 2)
+    goal = Vector2(_ends.goal_x(carrier.team), HEIGHT / 2)
     target = calculate_smart_dribble_target(carrier, opponents, goal)
     return target, calculate_dribble_speed(carrier, target, opponents)
 
@@ -789,7 +790,7 @@ def _keep_it(carrier, opponents, ball, now, mechanics, real_pressure):
     """
     if real_pressure or _bar_left(carrier, now) <= 0.0:
         return False
-    goal = Vector2(WIDTH, HEIGHT / 2) if carrier.team == 0 else Vector2(0, HEIGHT / 2)
+    goal = Vector2(_ends.goal_x(carrier.team), HEIGHT / 2)
     dirg = goal - carrier.pos
     if dirg.length_squared() == 0:
         return False

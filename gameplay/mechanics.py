@@ -70,6 +70,7 @@ FACING_CLEAN         = 0.15            # a pass coming straight at him (he's ste
                                        # keeps, 22% to a team-mate, 23% back to them, 16% out)
 from gameplay.goalkeeping import resolve_keeper_contact
 import gameplay.ricochet as ricochet
+import core.ends as ends
 
 
 def dist_to_ball_quick(player, ball):
@@ -456,7 +457,7 @@ class GameMechanics:
                 continue
 
             # Only act when ball is inside or just outside the penalty area
-            if keeper.team == 0:
+            if ends.attacks_right(keeper.team):   # (defending the left-hand goal)
                 box_x_min, box_x_max = -10, KEEPER_BOX_DEPTH + 15
             else:
                 box_x_min, box_x_max = WIDTH - KEEPER_BOX_DEPTH - 15, WIDTH + 10

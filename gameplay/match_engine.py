@@ -63,6 +63,8 @@ class MatchEngine:
         self.offside_system = OffsideSystem()
 
         # Initialize game state
+        from core import ends
+        ends.set_swapped(False)                        # (3 Dec: home attacks right in the first half - core/ends.py)
         self.team0 = spawn_team(0)
         self.team1 = spawn_team(1)
         self.ball = Ball(Vector2(WIDTH/2, HEIGHT/2))
@@ -364,6 +366,8 @@ class MatchEngine:
         # Clear any pending foul / card UI
         self._foul_display_until = 0.0
         self._card_display       = None
+        from core import ends
+        ends.set_swapped(False)
         self._kickoff()
 
     # ------------------------------------------------------------------
@@ -425,6 +429,8 @@ class MatchEngine:
         self.half_elapsed = 0.0
         fatigue.half_time(self.team0 + self.team1)     # a breather at half-time
         self.subs.half_time(self.time_elapsed)          # changes at the break
+        from core import ends
+        ends.set_swapped(True)                          # (3 Dec, Jay: the teams change ends at half time)
         # The team that kicked off the first half doesn't kick off the second
         self._kickoff(conceding_team_id=getattr(self, "_first_kickoff", None))
 
@@ -461,6 +467,8 @@ class MatchEngine:
         self.match_state = which
         self.half_elapsed = 0.0
         self.subs.half_time(self.time_elapsed, 91 if which == "et_first" else 106)   # (changes at the break)
+        from core import ends
+        ends.set_swapped(which != "et_first")           # (extra time: the ends they started at, changing at its half)
         if which == "et_first":
             self._kickoff()                             # a new toss
             self._et_kickoff = getattr(self, "_first_kickoff", 0)
@@ -1054,7 +1062,8 @@ class MatchEngine:
         celebration = None
         if scorer is not None:
             m = self.CELEBRATE_SPOT * M_TO_PX
-            goal_x = WIDTH - m if scoring == 0 else m
+            from core import ends
+            goal_x = ends.goal_x(scoring) - ends.sign(scoring) * m      # (by the goal they scored in)
             corner_y = m if scorer.pos.y < HEIGHT / 2 else HEIGHT - m
             celebration = {"team": scoring, "scorer": scorer,
                            "spot": Vector2(goal_x, corner_y),
@@ -1079,7 +1088,8 @@ class MatchEngine:
 
         self.stats.foul(fouler.team)
         fouled = foul_info.get("fouled")
-        if attacking_team == 0:
+        from core import ends
+        if ends.attacks_right(attacking_team):
             in_box = foul_pos.x > WIDTH - 16.5 * M_TO_PX
         else:
             in_box = foul_pos.x < 16.5 * M_TO_PX
@@ -1150,8 +1160,9 @@ class MatchEngine:
 
     def _in_their_half(self, p, frac):
         """Is he this far (0..1) up the pitch towards the goal he's attacking?"""
+        from core import ends
         x = p.pos.x / WIDTH
-        return (x if p.team == 0 else 1.0 - x) >= frac
+        return (x if ends.attacks_right(p.team) else 1.0 - x) >= frac
 
     def _check_advantage(self):
         """Each frame while advantage is being played: did it come to anything?"""

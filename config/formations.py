@@ -24,7 +24,8 @@ def formation_4_4_2_positions(team):
         # (the strikers used to start on col 13 - 7 m inside the OPPONENTS' half)
         ("ST1", 10.5, mid_row - 1.5), ("ST2", 10.5, mid_row + 0.5),
     ]
-    if team == 0:
+    import core.ends as ends
+    if ends.attacks_right(team):                        # (3 Dec: whichever end he's attacking - core/ends.py)
         return home
     return [(role, GRID_COLS - 1 - col, GRID_ROWS - 1 - row) for role, col, row in home]
 
@@ -40,7 +41,8 @@ def formation_positions(team):
         return formation_4_4_2_positions(team)
     from config import slots
     home = slots.kickoff_cells(slots_)
-    if team == 0:
+    import core.ends as ends
+    if ends.attacks_right(team):
         return home
     return [(s, GRID_COLS - 1 - col, GRID_ROWS - 1 - row) for s, col, row in home]
 

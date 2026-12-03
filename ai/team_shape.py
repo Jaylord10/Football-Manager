@@ -52,6 +52,7 @@ import math
 import random
 from pygame.math import Vector2
 from config.constants import WIDTH, HEIGHT, M_TO_PX
+import core.ends as _ends
 
 PITCH_L = WIDTH / M_TO_PX            # 110 m
 PITCH_W = HEIGHT / M_TO_PX           # 70 m
@@ -244,8 +245,8 @@ def _band_info(team):
 # Frames
 # ---------------------------------------------------------------------------
 def to_frame(team, v):
-    """World Vector2 (px) -> (a, l) in the team's attacking frame (m)."""
-    if team == 0:
+    """World Vector2 (px) -> (a, l) in the team's attacking frame (m) - whichever end he's attacking (core/ends.py)."""
+    if _ends.attacks_right(team):
         return v.x / M_TO_PX, v.y / M_TO_PX - HALF_W
     return PITCH_L - v.x / M_TO_PX, HALF_W - v.y / M_TO_PX
 
@@ -253,7 +254,7 @@ def to_frame(team, v):
 def to_world(team, a, l):
     a = min(max(a, EDGE), PITCH_L - EDGE)
     l = min(max(l, -HALF_W + EDGE), HALF_W - EDGE)
-    if team == 0:
+    if _ends.attacks_right(team):
         return Vector2(a * M_TO_PX, (l + HALF_W) * M_TO_PX)
     return Vector2((PITCH_L - a) * M_TO_PX, (HALF_W - l) * M_TO_PX)
 
@@ -1012,7 +1013,7 @@ def _attacking(team, opponents, ball, tid, ba, bl, st, now, out):
     presser = None
     if carrier is not None:
         def fv(v):
-            return (v.x / M_TO_PX, v.y / M_TO_PX) if tid == 0 else (-v.x / M_TO_PX, -v.y / M_TO_PX)
+            return (v.x / M_TO_PX, v.y / M_TO_PX) if _ends.attacks_right(tid) else (-v.x / M_TO_PX, -v.y / M_TO_PX)
         car = (car_a, car_l) + fv(carrier.vel)
         opps_now = [to_frame(tid, o.pos) + fv(o.vel) for o in opponents
                     if getattr(o, "is_active", True) and o.role != "GK"]

@@ -30,6 +30,7 @@ import random
 import time
 
 from config.constants import M_TO_PX, WIDTH, HEIGHT
+import core.ends as _ends
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -235,7 +236,7 @@ class Crowd:
         if si and si.get("shooter") is not None and si.get("time") != S["shot"]:
             S["shot"] = si["time"]
             sh = si["shooter"]
-            gx = float(WIDTH) if sh.team == 0 else 0.0
+            gx = _ends.goal_x(sh.team)
             d = ((sh.pos.x - gx) ** 2 + (sh.pos.y - HEIGHT / 2) ** 2) ** 0.5 / M_TO_PX
             opp = e.team1 if sh.team == 0 else e.team0
             free = all((o.pos - sh.pos).length() > 2.0 * M_TO_PX for o in opp
@@ -299,7 +300,7 @@ class Crowd:
                 self._react(e, "tackle", team=o.team)
         if o is not None:
             self._owner = o
-            gx = float(WIDTH) if o.team == 0 else 0.0
+            gx = _ends.goal_x(o.team)
             near = ((o.pos.x - gx) ** 2 + (o.pos.y - HEIGHT / 2) ** 2) ** 0.5 / M_TO_PX < SWELL_M
             if near and o is not self._swell_owner and (home is None or o.team == home) and not b.is_dead:
                 self._swell_owner = o

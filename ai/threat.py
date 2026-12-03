@@ -16,6 +16,7 @@ from pygame.math import Vector2
 from core.utils import distance, clamp, angle_between
 from config.constants import WIDTH, HEIGHT, M_TO_PX
 import math
+import core.ends as _ends
 
 
 # ===========================================================================
@@ -40,7 +41,7 @@ def calculate_carrier_threat(player, opponents):
     """
     
     # Determine which goal we're attacking
-    goal_pos = Vector2(WIDTH, HEIGHT/2) if player.team == 0 else Vector2(0, HEIGHT/2)
+    goal_pos = Vector2(_ends.goal_x(player.team), HEIGHT / 2)
     
     # ==================================================================
     # FACTOR 1: DEFENDERS IN DRIBBLE PATH (30% importance)
@@ -95,7 +96,7 @@ def calculate_carrier_threat(player, opponents):
     # FACTOR 5: ANGLE TO GOAL (5% importance)
     # ==================================================================
     to_goal = goal_pos - player.pos
-    ideal_direction = Vector2(1, 0) if player.team == 0 else Vector2(-1, 0)
+    ideal_direction = Vector2(_ends.sign(player.team), 0.0)
     
     if to_goal.length_squared() > 0:
         angle_deg = angle_between(to_goal.normalize(), ideal_direction)
@@ -156,7 +157,7 @@ def calculate_receiver_threat(receiver, opponents, passer_pos):
     """
     
     # Determine which goal we're attacking
-    goal_pos = Vector2(WIDTH, HEIGHT/2) if receiver.team == 0 else Vector2(0, HEIGHT/2)
+    goal_pos = Vector2(_ends.goal_x(receiver.team), HEIGHT / 2)
     
     # ==================================================================
     # FACTOR 1: DEFENDERS BETWEEN RECEIVER AND GOAL (30% importance)
@@ -233,7 +234,7 @@ def calculate_receiver_threat(receiver, opponents, passer_pos):
     # FACTOR 5: ANGLE TO GOAL (5% importance)
     # ==================================================================
     to_goal = goal_pos - receiver.pos
-    ideal_direction = Vector2(1, 0) if receiver.team == 0 else Vector2(-1, 0)
+    ideal_direction = Vector2(_ends.sign(receiver.team), 0.0)
     
     if to_goal.length_squared() > 0:
         angle_deg = angle_between(to_goal.normalize(), ideal_direction)
@@ -381,7 +382,7 @@ def calculate_facing_score(player, goal_pos):
     # Player's facing direction
     if player.facing.length_squared() < 0.1:
         # No facing direction set, assume facing team's attack direction
-        facing = Vector2(1, 0) if player.team == 0 else Vector2(-1, 0)
+        facing = Vector2(_ends.sign(player.team), 0.0)
     else:
         facing = player.facing.normalize()
     
@@ -489,7 +490,7 @@ def check_behind_defensive_line(receiver, opponents):
     # Find the last defender (deepest, closest to their own goal)
     # Sort defenders by X position
     
-    if receiver.team == 0:  # Attacking right
+    if _ends.attacks_right(receiver.team):  # Attacking right
         # Get all defenders' X positions
         defender_positions = [d.pos.x for d in opponents if d.role != "GK"]
         

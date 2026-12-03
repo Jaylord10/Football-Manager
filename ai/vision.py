@@ -7,6 +7,7 @@ import math
 from pygame.math import Vector2
 from core.utils import distance, segment_point_distance
 from config.constants import WIDTH, HEIGHT, M_TO_PX
+import core.ends as _ends
 
 # =============================================================================
 # VISION CONSTANTS
@@ -114,7 +115,7 @@ def is_in_vision_cone(passer, target_pos, cone_angle_degrees):
     facing = passer.facing
     if facing.length_squared() < 0.1:
         # Player has no facing direction, use team attack direction
-        facing = Vector2(1, 0) if passer.team == 0 else Vector2(-1, 0)
+        facing = Vector2(_ends.sign(passer.team), 0.0)
     else:
         facing = facing.normalize()
     
@@ -219,7 +220,7 @@ def is_cross_situation(passer, target_pos):
         return False
     
     # Check if target is in box area
-    goal_x = WIDTH if passer.team == 0 else 0
+    goal_x = _ends.goal_x(passer.team)
     box_center = Vector2(goal_x, HEIGHT / 2)
     dist_to_box_center = distance(target_pos, box_center)
     
@@ -240,7 +241,7 @@ def is_clearance_situation(passer, opponents):
     """
     
     # Deep in own half
-    if passer.team == 0:
+    if _ends.attacks_right(passer.team):
         in_danger_zone = passer.pos.x < 25 * M_TO_PX
     else:
         in_danger_zone = passer.pos.x > WIDTH - 25 * M_TO_PX
@@ -278,7 +279,7 @@ def get_vision_cone_points(player, num_points=20):
     
     facing = player.facing
     if facing.length_squared() < 0.1:
-        facing = Vector2(1, 0) if player.team == 0 else Vector2(-1, 0)
+        facing = Vector2(_ends.sign(player.team), 0.0)
     else:
         facing = facing.normalize()
     

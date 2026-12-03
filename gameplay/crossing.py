@@ -25,6 +25,7 @@ import random
 from collections import Counter
 from pygame.math import Vector2
 from config.constants import M_TO_PX, WIDTH, HEIGHT
+import core.ends as _ends
 
 # ---------------------------------------------------------------------------
 # TUNING  (metres, m/s, degrees)
@@ -108,7 +109,7 @@ def execute_cross(passer, receiver, ball, now, opponents=None, kind="cross"):
     target = _aim(passer, receiver, opponents, kind)
     to_t = target - passer.pos
     if to_t.length_squared() < 1.0:
-        to_t = Vector2(1.0 if passer.team == 0 else -1.0, 0.0)
+        to_t = Vector2(_ends.sign(passer.team), 0.0)
     d = to_t.length() / M_TO_PX
     import core.kick_angle as ka                      # (not facing it: hooked round)
     err *= ka.error_mult(passer, to_t)

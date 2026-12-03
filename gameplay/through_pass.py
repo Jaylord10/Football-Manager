@@ -25,6 +25,7 @@ import math
 from pygame.math import Vector2
 from config.constants import WIDTH, HEIGHT, M_TO_PX, OFFSIDE_MARGIN
 from core.utils import distance
+import core.ends as _ends
 
 # ---------------------------------------------------------------------------
 # TUNING
@@ -69,7 +70,7 @@ def _runner_distance(v0, v_top, t):
 
 def is_offside_now(runner, passer, opponents):
     """Would the runner be offside if the ball were played right now?"""
-    attack_right = runner.team == 0
+    attack_right = _ends.attacks_right(runner.team)
     ahead_of_ball = (runner.pos.x > passer.pos.x + OFFSIDE_MARGIN) if attack_right \
         else (runner.pos.x < passer.pos.x - OFFSIDE_MARGIN)
     if not ahead_of_ball:
@@ -88,8 +89,8 @@ def plan(passer, runner, opponents):
     """
     import core.locomotion as locomotion
 
-    attack_dir = Vector2(1, 0) if passer.team == 0 else Vector2(-1, 0)
-    goal = Vector2(WIDTH if passer.team == 0 else 0.0, HEIGHT / 2)
+    attack_dir = Vector2(_ends.sign(passer.team), 0.0)
+    goal = Vector2(_ends.goal_x(passer.team), HEIGHT / 2)
 
     speed = runner.vel.length() / M_TO_PX
     if speed < MIN_RUNNER_SPEED:

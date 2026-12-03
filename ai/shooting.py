@@ -1,6 +1,7 @@
 from pygame.math import Vector2
 from core.utils import distance, clamp, opponent_will_intercept, angle_between
 from config.constants import WIDTH, HEIGHT, M_TO_PX, PASS_SPEED
+import core.ends as _ends
 
 def evaluate_shoot_decision(carrier, opponents, teammates):
     """
@@ -11,11 +12,11 @@ def evaluate_shoot_decision(carrier, opponents, teammates):
     """
     
     # --- 1. SETUP ---
-    goal_pos = Vector2(WIDTH, HEIGHT/2) if carrier.team == 0 else Vector2(0, HEIGHT/2)
+    goal_pos = Vector2(_ends.goal_x(carrier.team), HEIGHT / 2)
     to_goal = goal_pos - carrier.pos
     dist_m = to_goal.length() / M_TO_PX
     
-    attack_dir = Vector2(1, 0) if carrier.team == 0 else Vector2(-1, 0)
+    attack_dir = Vector2(_ends.sign(carrier.team), 0.0)
     angle_deviation = angle_between(to_goal.normalize(), attack_dir)
     
     finishing = carrier.attributes.get("Finishing", 10)
@@ -26,9 +27,9 @@ def evaluate_shoot_decision(carrier, opponents, teammates):
     if angle_deviation > 70: return False, 0.0  # Too wide
     
     # NEW: Don't shoot if you're in your own half (too desperate!)
-    if carrier.team == 0 and carrier.pos.x < WIDTH * 0.5:
+    if _ends.attacks_right(carrier.team) and carrier.pos.x < WIDTH * 0.5:
         return False, 0.0
-    elif carrier.team == 1 and carrier.pos.x > WIDTH * 0.5:
+    elif not _ends.attacks_right(carrier.team) and carrier.pos.x > WIDTH * 0.5:
         return False, 0.0
 
     # --- 2b. FAST TRACK: Inside the penalty area, facing goal → ALWAYS shoot.

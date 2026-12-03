@@ -2,6 +2,7 @@
 from pygame.math import Vector2
 from core.utils import distance, clamp, angle_between
 from config.constants import M_TO_PX
+import core.ends as _ends
 
 
 def compute_tpi(player, opponents, teammates=None):
@@ -43,7 +44,7 @@ def compute_tpi(player, opponents, teammates=None):
     angle_score = 0.5 if front_pressure else 1.0
 
     # --- 4) Facing direction (calm if facing attack) ---
-    attack_dir = Vector2(1, 0) if player.team == 0 else Vector2(-1, 0)
+    attack_dir = Vector2(_ends.sign(player.team), 0.0)
     if player.facing.length_squared() > 0:
         facing_score = clamp(
             (player.facing.normalize().dot(attack_dir) + 1.0) / 2.0,

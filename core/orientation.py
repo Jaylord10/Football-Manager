@@ -29,6 +29,7 @@ control code as before).
 All tuning numbers are in the TUNING block.  Speeds m/s, angles degrees.
 """
 
+import core.ends as _ends
 import math
 from pygame.math import Vector2
 from config.constants import M_TO_PX
@@ -85,7 +86,7 @@ def watch_direction(player, ball):
     if to_ball.length_squared() < (0.3 * M_TO_PX) ** 2:
         return None
     to_ball = to_ball.normalize()
-    attack = _ATTACK_RIGHT if player.team == 0 else _ATTACK_LEFT   # (never changed in place)
+    attack = _ATTACK_RIGHT if _ends.attacks_right(player.team) else _ATTACK_LEFT   # (never changed in place)
     state = player.state
     if state == "support":
         v = to_ball + attack * OPEN_BODY

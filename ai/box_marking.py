@@ -28,6 +28,7 @@ All tuning numbers are in the TUNING block.
 from pygame.math import Vector2
 from config.constants import M_TO_PX, WIDTH, HEIGHT
 import core.clock as clock
+import core.ends as _ends
 
 # ---------------------------------------------------------------------------
 # TUNING  (metres)
@@ -63,7 +64,7 @@ def update(team, opponents, ball, presser=None):
     if not ((a >= BALL_A and abs(l) >= BALL_WIDE) or a >= BALL_BYLINE):
         return
     my_team = team[0].team
-    goal = Vector2(0.0, HEIGHT / 2) if my_team == 0 else Vector2(float(WIDTH), HEIGHT / 2)
+    goal = Vector2(_ends.own_goal_x(my_team), HEIGHT / 2)
     runners = []
     for o in opponents:
         if o is owner or o.role == "GK" or not getattr(o, "is_active", True):

@@ -2,6 +2,7 @@ import random
 from pygame.math import Vector2
 from core.utils import clamp
 from config.constants import *
+import core.ends as _ends
 
 def perform_smart_clearance(carrier, teammates, ball, current_time, mechanics):
     """
@@ -12,7 +13,7 @@ def perform_smart_clearance(carrier, teammates, ball, current_time, mechanics):
     
     # 1. Find Target
     if teammates:
-        if carrier.team == 0: 
+        if _ends.attacks_right(carrier.team): 
             # Look for max X (Strikers first)
             strikers = [p for p in teammates if "ST" in p.role or "FW" in p.role]
             if strikers: target_man = max(strikers, key=lambda p: p.pos.x)
@@ -26,12 +27,12 @@ def perform_smart_clearance(carrier, teammates, ball, current_time, mechanics):
         if target_man:
             target_pos = Vector2(target_man.pos)
             # Lead target
-            if carrier.team == 0: target_pos.x += 10 * M_TO_PX
+            if _ends.attacks_right(carrier.team): target_pos.x += 10 * M_TO_PX
             else: target_pos.x -= 10 * M_TO_PX
             
     # 2. Fallback (Center Field)
     if not target_pos:
-        if carrier.team == 0: target_pos = Vector2(WIDTH * 0.75, HEIGHT / 2)
+        if _ends.attacks_right(carrier.team): target_pos = Vector2(WIDTH * 0.75, HEIGHT / 2)
         else: target_pos = Vector2(WIDTH * 0.25, HEIGHT / 2)
         
     # 3. Variance (+/- 5m)

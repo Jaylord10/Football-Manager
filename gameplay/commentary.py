@@ -27,6 +27,7 @@ import re
 import time
 
 from config.constants import M_TO_PX, WIDTH, HEIGHT
+import core.ends as _ends
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -172,7 +173,7 @@ class Commentary:
         before, self._takeons = getattr(self, "_takeons", won), won
         if o is None or e.ball.is_dead:
             return
-        gx = float(WIDTH) if o.team == 0 else 0.0
+        gx = _ends.goal_x(o.team)
         ahead = abs(gx - o.pos.x) / M_TO_PX                      # (m to their goal line)
         in_half = ahead < 52.5
         now = e.time_elapsed
@@ -184,7 +185,7 @@ class Commentary:
         if ahead < 52.5 - SPACE[0] and o.vel.length() / M_TO_PX > SPACE[2] and \
                 now - getattr(self, "_space_t", -99) >= SPACE[4]:
             opp = e.team1 if o.team == 0 else e.team0
-            fwd = 1.0 if o.team == 0 else -1.0
+            fwd = _ends.sign(o.team)
             free = not any(0 < (q.pos.x - o.pos.x) * fwd < SPACE[1] * M_TO_PX and
                            abs(q.pos.y - o.pos.y) < SPACE[1] * M_TO_PX for q in opp if getattr(q, "is_active", True))
             if free:
@@ -285,7 +286,7 @@ class Commentary:
             pt = tp.get("point")
             kicker = getattr(b, "last_owner", None) or self._owner
             if pt is not None and kicker is not None:
-                gx = float(WIDTH) if kicker.team == 0 else 0.0
+                gx = _ends.goal_x(kicker.team)
                 far = abs(pt[0] - kicker.pos.x) / M_TO_PX
                 if abs(gx - pt[0]) / M_TO_PX < 36.7 and far >= THROUGH[1] and self.rng.random() < THROUGH[0]:
                     self._say(e, PRI["through"], self._line("through"))
@@ -408,7 +409,7 @@ class Commentary:
 
     def _new_shot(self, e, si):
         sh = si["shooter"]
-        gx = float(WIDTH) if sh.team == 0 else 0.0
+        gx = _ends.goal_x(sh.team)
         d = ((sh.pos.x - gx) ** 2 + (sh.pos.y - HEIGHT / 2) ** 2) ** 0.5 / M_TO_PX
         opp = e.team1 if sh.team == 0 else e.team0
         free = all((o.pos - sh.pos).length() > 2.0 * M_TO_PX for o in opp

@@ -30,6 +30,7 @@ import random
 import shutil
 
 from ai.rl_learning import TDLearningMixin, ALGO_VERSION
+import core.ends as _ends
 
 # ── Action space ──────────────────────────────────────────────────────────────
 NUM_ACTIONS  = 8
@@ -95,7 +96,7 @@ class RLAgent(TDLearningMixin):
         has_ball = 1 if ball.owner is player else 0
 
         # High threat = ball is deep in our defensive third
-        if self.team_id == 0:
+        if _ends.attacks_right(self.team_id):
             threat = 1 if ball.pos.x < WIDTH * 0.33 else 0
         else:
             threat = 1 if ball.pos.x > WIDTH * 0.67 else 0
@@ -115,7 +116,7 @@ class RLAgent(TDLearningMixin):
         carrier_faces_goal = 0
         if ball.owner and ball.owner.team != self.team_id:
             carrier = ball.owner
-            if self.team_id == 0:
+            if _ends.attacks_right(self.team_id):
                 # Our goal is at x=0; carrier faces goal when facing left
                 carrier_faces_goal = 1 if carrier.facing.x < -0.3 else 0
             else:

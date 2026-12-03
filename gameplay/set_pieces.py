@@ -7,6 +7,7 @@
 import random
 from pygame.math import Vector2
 from core.utils import distance, clamp, cell_center
+import core.ends as ends
 from config.constants import *
 from config.formations import formation_4_4_2_positions
 
@@ -62,15 +63,15 @@ def check_goal(ball):
     if ball.z > GOAL_HEIGHT:
         return None
     
-    # Check Team 1 goal (left side, x < 0)
+    # The left-hand goal (x < 0): scored by whoever's attacking left (the away side until they change ends)
     if ball.pos.x < -depth:
         if goal_top < ball.pos.y < goal_bottom:
-            return 1  # Team 0 scored!
-    
-    # Check Team 0 goal (right side, x > WIDTH)
+            return 1 if ends.attacks_right(0) else 0
+
+    # The right-hand goal (x > WIDTH): scored by whoever's attacking right
     if ball.pos.x > WIDTH + depth:
         if goal_top < ball.pos.y < goal_bottom:
-            return 0  # Team 1 scored!
+            return 0 if ends.attacks_right(0) else 1
     
     return None
 
@@ -103,12 +104,12 @@ def resolve_out_of_play(mechanics, ball, last_touch_team, team0, team1, ai_syste
     # past the sideline are never mis-classified as throw-ins.
     if is_goal_line_out:
         # Determine which goal line
+        # (whose goal line it is: the side defending that end - core/ends.py, they change ends at half time)
+        left_defender = 0 if ends.attacks_right(0) else 1
         if ball.pos.x < 0:
-            # Left goal line = Team 0's goal.  Attacking team = Team 1.
-            defending_team, attacking_team = 0, 1
+            defending_team, attacking_team = left_defender, 1 - left_defender
         else:
-            # Right goal line = Team 1's goal.  Attacking team = Team 0.
-            defending_team, attacking_team = 1, 0
+            defending_team, attacking_team = 1 - left_defender, left_defender
 
         last_touch = getattr(ball, 'last_toucher_team', None)
         if last_touch == defending_team:
@@ -158,7 +159,7 @@ def _setup_goal_kick(mechanics, team_id, team0, team1, ball, ai_system, current_
 
     # ── 2. Place ball in the 6-yard box ───────────────────────────────────
     box_depth = 5.5 * M_TO_PX
-    if team_id == 0:
+    if ends.attacks_right(team_id):
         ball_pos = Vector2(box_depth - 10, HEIGHT / 2 + random.choice([-20, 20]))
     else:
         ball_pos = Vector2(WIDTH - box_depth + 10, HEIGHT / 2 + random.choice([-20, 20]))
@@ -292,7 +293,7 @@ def reset_game(team0, team1, ball, ai_system):
                 player.state = "idle"
                 
                 # Reset facing direction
-                player.facing = Vector2(1, 0) if player.team == 0 else Vector2(-1, 0)
+                player.facing = Vector2(ends.sign(player.team), 0)
                 
                 # Reset GK dive state if applicable
                 if player.role == "GK":
@@ -542,8 +543,8 @@ def _setup_penalty(mechanics, attacking_team_id, team0, team1, ball, ai_system, 
     attack_team = team0 if attacking_team_id == 0 else team1
     defend_team = team1 if attacking_team_id == 0 else team0
 
-    goal_x = WIDTH if attacking_team_id == 0 else 0
-    sign   = -1    if attacking_team_id == 0 else 1
+    goal_x = ends.goal_x(attacking_team_id)
+    sign   = -ends.sign(attacking_team_id)
 
     # Penalty spot
     pen_spot = Vector2(goal_x + sign * 11.0 * M_TO_PX, HEIGHT / 2)
@@ -624,7 +625,7 @@ def _setup_corner_kick(mechanics, team_id, team0, team1, ball, ai_system, curren
 
     from ai.team_shape import to_frame, to_world
     # ── Ball at corner arc ────────────────────────────────────────────────
-    corner_x = WIDTH - 3 if team_id == 0 else 3
+    corner_x = WIDTH - 3 if ends.attacks_right(team_id) else 3
     corner_y = 5.0 if ball.pos.y < HEIGHT / 2 else HEIGHT - 5.0
 
     ball.pos = Vector2(corner_x, corner_y)
@@ -646,8 +647,8 @@ def _setup_corner_kick(mechanics, team_id, team0, team1, ball, ai_system, curren
     taker.state  = "idle"
 
     # ── Geometry ──────────────────────────────────────────────────────────
-    goal_x = WIDTH if team_id == 0 else 0
-    sign   = -1    if team_id == 0 else 1     # from goal line toward centre
+    goal_x = ends.goal_x(team_id)
+    sign   = -ends.sign(team_id)     # from goal line toward centre
 
     # Near / far post relative to the corner being taken
     is_top_corner = (corner_y < HEIGHT / 2)
@@ -779,7 +780,7 @@ def kickoff_spots(team_id, kicking, taker_role="ST1"):
     """
     from config.formations import formation_positions
     from config import slots
-    back = -1.0 if team_id == 0 else 1.0           # towards his own goal (x)
+    back = -ends.sign(team_id)           # towards his own goal (x)
     centre = Vector2(WIDTH / 2, HEIGHT / 2)
     spots = {}
     for role, col, row in formation_positions(team_id):
@@ -804,7 +805,7 @@ def kickoff_spots(team_id, kicking, taker_role="ST1"):
     else:
         for r in strikers:
             side = _side(r)
-            if team_id == 1:
+            if not ends.attacks_right(team_id):
                 side = -side
             spots[r] = centre + Vector2(back * KICKOFF_DEF_ST_BACK * M_TO_PX, side * KICKOFF_DEF_ST_SIDE * M_TO_PX)
     return spots
