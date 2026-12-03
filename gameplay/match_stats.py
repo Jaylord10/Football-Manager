@@ -5,8 +5,12 @@ The match statistics shown at half time and full time - the numbers a TV graphic
 actually happens in the match (they used to be the score and possession only; "shots on target" counted goals).
 
   shots / on target   every shot; on target = it scored or the keeper had to save it
-  big chances         a shot from inside 12 m with no defender within 2 m of the shooter (close to Opta's
-                      "a situation where a player should reasonably be expected to score")
+  big chances         Opta's "a situation where a player should reasonably be expected to score": from inside
+                      12 m with no defender within 2 m OR nobody between him and the goal but the keeper, or
+                      from inside 6 m whatever, or a penalty.  On 120 real Premier League matches (StatsBomb
+                      2015/16) that's 2.2 a team a match - Opta's teams run from ~1.2 (Bournemouth) to ~3.4 (Man
+                      City) a match (premierleague.com, Nov 2022).  3 Dec, Jay: "the big chance being 1 when we
+                      scored 8" - it was only the first of these (1.0 a team a match on the same real shots)
   passes              a ball played to a team-mate that a team-mate got next (completed), or that the other
                       side got next (not completed) - tackles don't count
   corners, fouls, yellow / red cards
@@ -20,6 +24,27 @@ from config.constants import M_TO_PX, WIDTH, HEIGHT
 
 BIG_CHANCE_M = 12.0
 BIG_CHANCE_FREE_M = 2.0
+BIG_CHANCE_CLOSE_M = 6.0           # from this close it's a big chance whoever's about
+GOAL_HALF_M, LANE_M = 3.66, 0.6    # the posts; a man this close to the line from the shooter to them is "in the way"
+
+
+def _in_the_way(sh, opp, gx):
+    """Is any outfield opponent between the shooter and the goal (inside the triangle to the posts, LANE_M wider)?"""
+    sx, sy = sh.pos.x / M_TO_PX, sh.pos.y / M_TO_PX
+    gxm, gym = gx / M_TO_PX, HEIGHT / 2 / M_TO_PX
+    if abs(gxm - sx) < 0.1:
+        return False
+    for o in opp:
+        if o.role == "GK" or not getattr(o, "is_active", True):
+            continue
+        ox, oy = o.pos.x / M_TO_PX, o.pos.y / M_TO_PX
+        f = (ox - sx) / (gxm - sx)
+        if 0 < f < 1:
+            lo = sy + f * (gym - GOAL_HALF_M - sy) - LANE_M
+            hi = sy + f * (gym + GOAL_HALF_M - sy) + LANE_M
+            if lo <= oy <= hi:
+                return True
+    return False
 
 
 class MatchStats:
@@ -68,7 +93,9 @@ class MatchStats:
             dist_goal = ((sh.pos.x - gx) ** 2 + (sh.pos.y - HEIGHT / 2) ** 2) ** 0.5 / M_TO_PX
             free = all((o.pos - sh.pos).length() > BIG_CHANCE_FREE_M * M_TO_PX
                        for o in opp if o.role != "GK" and getattr(o, "is_active", True))
-            if dist_goal < BIG_CHANCE_M and free and si.get("type") != "penalty":
+            clear = not _in_the_way(sh, opp, gx)
+            if si.get("type") != "penalty" and (dist_goal < BIG_CHANCE_CLOSE_M or
+                                                (dist_goal < BIG_CHANCE_M and (free or clear))):
                 self.big[t] += 1
             if si.get("type") == "penalty":
                 self.big[t] += 1                       # (a penalty is always a big chance)
