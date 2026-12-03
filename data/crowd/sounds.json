@@ -9,7 +9,7 @@
   "goal_home_2":  {"secs": 8,  "loop": false, "prompt": "Massive crowd roar in a football stadium as the home side scores, deafening celebration of thousands of supporters, cheering and clapping, no commentary, no music"},
   "goal_away":    {"secs": 6,  "loop": false, "prompt": "Football stadium after the away team scores: one section of a few thousand away fans celebrating and cheering in the distance at one end, while the rest of the stadium falls quiet, no commentary"},
   "ooh_1":        {"secs": 3,  "loop": false, "prompt": "Football crowd of thousands reacting to a near miss: a loud collective 'ooooh' as the shot goes just wide of the post, no commentary"},
-  "ooh_2":        {"secs": 3,  "loop": false, "prompt": "Football stadium crowd gasping 'ooh' together at a great save by the goalkeeper, thousands of fans, no commentary"},
+  "ooh_2":        {"secs": 3,  "loop": false, "prompt": "Real live football stadium recording: thousands of fans react to a spectacular diving save by the goalkeeper with a sudden sharp collective gasp that rises into a loud excited murmur and a few claps, natural and spontaneous, not theatrical, no singing, no words, no commentary"},
   "groan_1":      {"secs": 3,  "loop": false, "prompt": "Football crowd groaning in frustration and disappointment as their team misses an easy chance, thousands of fans, no commentary"},
   "groan_2":      {"secs": 3,  "loop": false, "prompt": "Exasperated groan and sighs from a football stadium crowd after a wasted opportunity, thousands of fans, no commentary"},
   "applause":     {"secs": 5,  "loop": false, "prompt": "Warm applause from a football stadium crowd, thousands of fans clapping in appreciation, no cheering, no commentary"},
