@@ -36,7 +36,12 @@ AUDIO = os.path.join(ROOT, "data", "commentary", "audio")
 # Priority (0-10) of each kind of call: a higher one cuts off a lower one that's talking (GOAL cuts off a name)
 PRI = {"name": 1, "goal_kick": 1, "tackle": 2, "late": 2, "stoppage": 3, "cross": 3, "corner_in": 3, "offside": 3,
        "through": 4, "corner": 4, "foul": 4, "fk_danger": 4, "sub": 3, "kickoff_restart": 2, "shot": 6,
-       "outcome": 6, "save": 6, "yellow": 7, "red": 8, "penalty": 8, "goal": 10, "whistle": 9, "co": 5}
+       "outcome": 6, "save": 6, "yellow": 7, "red": 8, "penalty": 8, "goal": 10, "whistle": 9, "co": 5,
+       "skill": 3, "space": 2}
+SKILL = (0.45, 20.0)       # (3 Dec) a man beaten with the ball in their half: said this often, at most once in this long
+SPACE = (12.0, 6.0, 4.0, 0.35, 45.0)   # a side finding room: on the ball this far into their half (m), nobody within
+                                       # this far ahead of him (m), running this fast (m/s) - said this often, at most
+                                       # once in this long (s)
 CUT_FROM = 7               # a call this important cuts off anything less important that's being said
 STALE = ((8, 8.0), (5, 2.5), (0, 1.3))   # (priority from, s): a call older than this (on the picture) is dropped
 SPEED_MIN_PRI = ((5, 9), (3, 7), (0, 0))  # (match speed above, only calls this important): fast-forward = big moments
@@ -157,6 +162,34 @@ class Commentary:
             short = _short(nm)
             self.clubs[t] = ("club_" + slug(short), short)
 
+    def _skill_space(self, e, o):
+        """(3 Dec, Jay's lines) A man beaten with the ball ("Oh, wonderful skill!") - the duels count every take-on
+        won (gameplay/duels.py STATS) - and a side finding room going forward ("Space to run into...")."""
+        from gameplay import duels
+        won = sum(v for k, v in duels.STATS.items() if k[0] == "takeon_won")
+        before, self._takeons = getattr(self, "_takeons", won), won
+        if o is None or e.ball.is_dead:
+            return
+        gx = float(WIDTH) if o.team == 0 else 0.0
+        ahead = abs(gx - o.pos.x) / M_TO_PX                      # (m to their goal line)
+        in_half = ahead < 52.5
+        now = e.time_elapsed
+        if won > before and in_half and now - getattr(self, "_skill_t", -99) >= SKILL[1] and \
+                self.rng.random() < SKILL[0]:
+            self._skill_t = self._space_t = now                  # (not "space to run into" straight after)
+            self._say(e, PRI["skill"], self._line("skill"))
+            return
+        if ahead < 52.5 - SPACE[0] and o.vel.length() / M_TO_PX > SPACE[2] and \
+                now - getattr(self, "_space_t", -99) >= SPACE[4]:
+            opp = e.team1 if o.team == 0 else e.team0
+            fwd = 1.0 if o.team == 0 else -1.0
+            free = not any(0 < (q.pos.x - o.pos.x) * fwd < SPACE[1] * M_TO_PX and
+                           abs(q.pos.y - o.pos.y) < SPACE[1] * M_TO_PX for q in opp if getattr(q, "is_active", True))
+            if free:
+                self._space_t = now
+                if self.rng.random() < SPACE[3]:
+                    self._say(e, PRI["space"], self._line("space"))
+
     def _name(self, p, excited=False):
         """His name, as said in the build-up - or excited (a goal, a shot from close in): "DAWSON!"."""
         if p not in self.names and getattr(p, "name", None):        # (on from the bench)
@@ -268,6 +301,7 @@ class Commentary:
                 self._say(e, PRI["name"], self._name(o))
         if o is not None:
             self._owner = o
+        self._skill_space(e, o)
 
         # Fouls, cards
         fa = getattr(e, "_foul_display_at", None)

@@ -1,5 +1,5 @@
 {
- "note": "The commentary's phrase bank (27-28 Nov, Jay: an ElevenLabs commentary). comm = the commentator, co = the co-commentator. dev/make_commentary.py turns each line into data/commentary/audio/<voice>/<id>.mp3, plus every player's name, the club names and the scorelines. Change a line's text and its file is made again. (28 Nov: twice the lines for the big moments; names said twice - calm for the build-up, excited for goals.) (3 Dec: the pre-match welcome, the line-ups and the key players - gameplay/prematch.py; the grounds are made as clips too.)",
+ "note": "The commentary's phrase bank (27-28 Nov, Jay: an ElevenLabs commentary). comm = the commentator, co = the co-commentator. dev/make_commentary.py turns each line into data/commentary/audio/<voice>/<id>.mp3, plus every player's name, the club names and the scorelines. Change a line's text and its file is made again. (28 Nov: twice the lines for the big moments; names said twice - calm for the build-up, excited for goals.) (3 Dec: the pre-match welcome, the line-ups and the key players - gameplay/prematch.py; the grounds are made as clips too.) (3 Dec: Jay's own clips are the jay_ lines - made by him, copied in from 'new commentary'; 'skill' - a man beaten with the ball - and 'space' - a side finding room in their half - are new moments.)",
  "moments": {
   "kickoff_match": {
    "voice": "comm",
@@ -19,6 +19,16 @@
     {
      "id": "kickoff_match_4",
      "text": "Here we go, then!"
+    },
+    {
+     "id": "jay_02",
+     "text": "The whistle goes, and off we go!",
+     "jay": "The whistle goes and off we go.mp3"
+    },
+    {
+     "id": "jay_03",
+     "text": "We're under way!",
+     "jay": "were under way.mp3"
     }
    ]
   },
@@ -200,6 +210,16 @@
     {
      "id": "shot_10",
      "text": "Pulls the trigger!"
+    },
+    {
+     "id": "jay_09",
+     "text": "Goes for goal!",
+     "jay": "goes for goal.mp3"
+    },
+    {
+     "id": "jay_10",
+     "text": "Hits it first time!",
+     "jay": "hits it first time.mp3"
     }
    ]
   },
@@ -316,6 +336,11 @@
     {
      "id": "over_6",
      "text": "Too high."
+    },
+    {
+     "id": "jay_08",
+     "text": "And it's over the bar.",
+     "jay": "and its over the bar.mp3"
     }
    ]
   },
@@ -349,6 +374,11 @@
     {
      "id": "close_7",
      "text": "Oh, he's nearly done it!"
+    },
+    {
+     "id": "jay_14",
+     "text": "Just wide of the post!",
+     "jay": "just wide of the post.mp3"
     }
    ]
   },
@@ -411,6 +441,11 @@
     {
      "id": "save_8",
      "text": "The keeper's equal to it."
+    },
+    {
+     "id": "jay_11",
+     "text": "Good save by the keeper.",
+     "jay": "good save by the keeper.mp3"
     }
    ]
   },
@@ -448,6 +483,16 @@
     {
      "id": "big_save_8",
      "text": "Denied by the keeper!"
+    },
+    {
+     "id": "jay_12",
+     "text": "That's a terrific stop!",
+     "jay": "thats a terrific stop.mp3"
+    },
+    {
+     "id": "jay_13",
+     "text": "The keeper gets a hand to it!",
+     "jay": "the keeper gets a hand to it.mp3"
     }
    ]
   },
@@ -493,6 +538,26 @@
     {
      "id": "goal_10",
      "text": "Into the net!"
+    },
+    {
+     "id": "jay_04",
+     "text": "What a finish!",
+     "jay": "What a finish.mp3"
+    },
+    {
+     "id": "jay_05",
+     "text": "It's in!",
+     "jay": "its in.mp3"
+    },
+    {
+     "id": "jay_06",
+     "text": "The crowd erupts!",
+     "jay": "the crowd erupts.mp3"
+    },
+    {
+     "id": "jay_07",
+     "text": "They've found the net!",
+     "jay": "they've found the net.mp3"
     }
    ]
   },
@@ -607,6 +672,11 @@
     {
      "id": "corner_3",
      "text": "They'll have a corner."
+    },
+    {
+     "id": "jay_17",
+     "text": "They'll have another chance from the corner.",
+     "jay": "theyll have another chance from the corner.mp3"
     }
    ]
   },
@@ -665,6 +735,16 @@
     {
      "id": "cross_7",
      "text": "Delivers it..."
+    },
+    {
+     "id": "jay_15",
+     "text": "Swung into the middle...",
+     "jay": "swung into the middle.mp3"
+    },
+    {
+     "id": "jay_16",
+     "text": "There's the ball into the box...",
+     "jay": "theres the ball into the box.mp3"
     }
    ]
   },
@@ -820,6 +900,11 @@
     {
      "id": "red_3",
      "text": "That's a red card!"
+    },
+    {
+     "id": "jay_01",
+     "text": "It's red! They're down to ten men!",
+     "jay": "Its red theyre down to ten men.mp3"
     }
    ]
   },
@@ -976,6 +1061,11 @@
     {
      "id": "co_goal_14",
      "text": "Fantastic. Just look at the technique on that."
+    },
+    {
+     "id": "jay_25",
+     "text": "Unbelievable strike. He's a wonderful player.",
+     "jay": "co unbelievable strike hes a wonderful player..mp3"
     }
    ]
   },
@@ -1026,6 +1116,11 @@
     {
      "id": "co_save_8",
      "text": "You won't see many better saves than that."
+    },
+    {
+     "id": "jay_22",
+     "text": "He had no right to save that. Unbelievable stop. Great game today, John.",
+     "jay": "co he had no right to save that, unbelievable stop, great game today john.mp3"
     }
    ]
   },
@@ -1063,6 +1158,11 @@
     {
      "id": "co_miss_8",
      "text": "Just needed to keep his head over the ball."
+    },
+    {
+     "id": "jay_24",
+     "text": "That was a real chance, John. The manager can't believe it either.",
+     "jay": "co that was a real chance john, the manager cant believe it either..mp3"
     }
    ]
   },
@@ -1076,6 +1176,11 @@
     {
      "id": "co_red_2",
      "text": "He's let his team down there, I'm afraid."
+    },
+    {
+     "id": "jay_23",
+     "text": "It's late. I'm not surprised. The manager will be fuming.",
+     "jay": "co red reaction - its late-im not surprised-manager will be fuming.mp3"
     }
    ]
   },
@@ -1498,6 +1603,60 @@
     {
      "id": "intro_co_4",
      "text": "Thank you, John. Proper old-fashioned atmosphere today. Let's hope the football lives up to it."
+    }
+   ]
+  },
+  "skill": {
+   "voice": "comm",
+   "lines": [
+    {
+     "id": "skill_1",
+     "text": "Lovely feet!"
+    },
+    {
+     "id": "skill_2",
+     "text": "Skips past him!"
+    },
+    {
+     "id": "skill_3",
+     "text": "Leaves his man for dead!"
+    },
+    {
+     "id": "skill_4",
+     "text": "Beats his man!"
+    },
+    {
+     "id": "jay_18",
+     "text": "Oh, wonderful skill!",
+     "jay": "oh wonderful skill.mp3"
+    }
+   ]
+  },
+  "space": {
+   "voice": "comm",
+   "lines": [
+    {
+     "id": "space_1",
+     "text": "Plenty of room here..."
+    },
+    {
+     "id": "space_2",
+     "text": "He's got time and space..."
+    },
+    {
+     "id": "jay_19",
+     "text": "Space to run into...",
+     "jay": "Space to run into.mp3"
+    },
+    {
+     "id": "jay_20",
+     "text": "Opening up nicely...",
+     "jay": "opening up nicely.mp3"
+    },
+    {
+     "id": "jay_21",
+     "text": "Starting to find gaps...",
+     "jay": "starting to find gaps.mp3"
     }
    ]
   }

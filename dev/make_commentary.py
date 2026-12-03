@@ -146,6 +146,8 @@ def wanted():
     out = []
     for moment, m in json.load(open(BANK))["moments"].items():
         for l in m["lines"]:
+            if l.get("jay"):                            # (Jay made this one himself - never made again here)
+                continue
             out.append((m["voice"], l["id"], l["text"]))
     names, seen = [], set()
     english = squads()
