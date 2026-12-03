@@ -252,6 +252,7 @@ def watch(career, home, away, matchday):
     me.RL_ENABLED = False
     me.HALF_DURATION_REAL = HALF_SECONDS
     _view_env(career, home)                 # (2D or 3D - V switches - and the light and weather)
+    os.environ["FM_MATCH_KIND"] = "league"         # (the commentary: points only in the league)
     _prematch_env(career, home, away)
     engine = me.MatchEngine(career=True)
     engine.run()
@@ -287,6 +288,7 @@ def watch_friendly(career, f):
     me.RL_ENABLED = False
     me.HALF_DURATION_REAL = HALF_SECONDS
     _view_env(career, home["id"])                 # (2D or 3D - V switches - and the light and weather)
+    os.environ["FM_MATCH_KIND"] = "friendly"
     _prematch_env(career, home["id"], away["id"], extra=extra)
     engine = me.MatchEngine(career=True)
     engine.run()
@@ -326,6 +328,7 @@ def watch_playoff(career, m):
         os.environ["FM_3D_CROWD"] = "1"
         os.environ["FM_3D_ATTENDANCE"] = "85862"       # (the 2024 Championship play-off final crowd - Wikipedia)
     from career import cups
+    os.environ["FM_MATCH_KIND"] = "cup"            # (the play-offs: no points either)
     _prematch_env(career, m["home"], m["away"], venue=cups.VENUE if m.get("round") == "final" else None)
     engine = me.MatchEngine(career=True)
     engine.run()
@@ -369,6 +372,7 @@ def watch_cup(career, m):
     if m.get("neutral"):                         # (a final: the national stadium - or a European final's city)
         v = cups.venue(career, cups.comp_of(career, m))
         venue = v[len("The final in "):] if v.startswith("The final in ") else cups.VENUE
+    os.environ["FM_MATCH_KIND"] = "cup"
     _prematch_env(career, m["home"], m["away"], extra=extra, venue=venue)
     engine = me.MatchEngine(career=True)
     engine.run()

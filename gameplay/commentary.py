@@ -125,6 +125,8 @@ class Commentary:
         self.rng = random.Random(seed)          # (its own: the match's random numbers are never touched)
         self.bank = json.load(open(LINES))["moments"]
         self.last_pick = {}
+        self.kind = os.environ.get("FM_MATCH_KIND", "league")    # league / friendly / cup: which lines fit (no points
+                                                                  #  in a friendly)
         self.on = True
         self.log = []                           # [(game time, minute, voice, text)] - everything said
         self.queue = []                         # calls waiting: {"t", "pri", "parts": [(voice, clip, text)]}
@@ -211,7 +213,9 @@ class Commentary:
         m = self.bank.get(moment)
         if not m or not m["lines"]:
             return []
-        ls = m["lines"]
+        ls = [l for l in m["lines"] if l.get("only", self.kind) == self.kind]   # (no points in a friendly)
+        if not ls:
+            return []
         i = self.rng.randrange(len(ls))
         if len(ls) > 1 and i == self.last_pick.get(moment):
             i = (i + 1 + self.rng.randrange(len(ls) - 1)) % len(ls)

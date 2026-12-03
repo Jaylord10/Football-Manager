@@ -1,5 +1,5 @@
 {
- "note": "The commentary's phrase bank (27-28 Nov, Jay: an ElevenLabs commentary). comm = the commentator, co = the co-commentator. dev/make_commentary.py turns each line into data/commentary/audio/<voice>/<id>.mp3, plus every player's name, the club names and the scorelines. Change a line's text and its file is made again. (28 Nov: twice the lines for the big moments; names said twice - calm for the build-up, excited for goals.) (3 Dec: the pre-match welcome, the line-ups and the key players - gameplay/prematch.py; the grounds are made as clips too.) (3 Dec: Jay's own clips are the jay_ lines - made by him, copied in from 'new commentary'; 'skill' - a man beaten with the ball - and 'space' - a side finding room in their half - are new moments.)",
+ "note": "The commentary's phrase bank (27-28 Nov, Jay: an ElevenLabs commentary). comm = the commentator, co = the co-commentator. dev/make_commentary.py turns each line into data/commentary/audio/<voice>/<id>.mp3, plus every player's name, the club names and the scorelines. Change a line's text and its file is made again. (28 Nov: twice the lines for the big moments; names said twice - calm for the build-up, excited for goals.) (3 Dec: the pre-match welcome, the line-ups and the key players - gameplay/prematch.py; the grounds are made as clips too.) (3 Dec: Jay's own clips are the jay_ lines - made by him, copied in from 'new commentary'; 'skill' - a man beaten with the ball - and 'space' - a side finding room in their half - are new moments.) (3 Dec: a line with \"only\" is said only in that kind of match - league, friendly or cup (the play-offs count as cup) - so no points in a friendly.)",
  "moments": {
   "kickoff_match": {
    "voice": "comm",
@@ -139,7 +139,8 @@
    "lines": [
     {
      "id": "ft_win_1",
-     "text": "take the points,"
+     "text": "take the points,",
+     "only": "league"
     },
     {
      "id": "ft_win_2",
@@ -164,7 +165,8 @@
     },
     {
      "id": "ft_draw_3",
-     "text": "A point apiece."
+     "text": "A point apiece.",
+     "only": "league"
     }
    ]
   },
@@ -1239,11 +1241,42 @@
     },
     {
      "id": "co_ft_win_3",
-     "text": "Big three points, that. Really big."
+     "text": "Big three points, that. Really big.",
+     "only": "league"
     },
     {
      "id": "co_ft_win_4",
      "text": "They've worked hard for that, every one of them."
+    },
+    {
+     "id": "co_ft_win_friendly_1",
+     "text": "Good run-out, that. The manager will have learned plenty today.",
+     "only": "friendly"
+    },
+    {
+     "id": "co_ft_win_friendly_2",
+     "text": "Nice to get the win, but today was all about getting minutes in the legs.",
+     "only": "friendly"
+    },
+    {
+     "id": "co_ft_win_friendly_3",
+     "text": "A useful workout. Plenty of positives to take from that one.",
+     "only": "friendly"
+    },
+    {
+     "id": "co_ft_win_cup_1",
+     "text": "Cup football at its best. They'll be delighted with that.",
+     "only": "cup"
+    },
+    {
+     "id": "co_ft_win_cup_2",
+     "text": "That's a big win in this competition. Really big.",
+     "only": "cup"
+    },
+    {
+     "id": "co_ft_win_cup_3",
+     "text": "Great result. You can see what this cup means to them.",
+     "only": "cup"
     }
    ]
   },
@@ -1256,7 +1289,8 @@
     },
     {
      "id": "co_ft_draw_2",
-     "text": "Neither side will be too unhappy with a point."
+     "text": "Neither side will be too unhappy with a point.",
+     "only": "league"
     },
     {
      "id": "co_ft_draw_3",
@@ -1265,6 +1299,16 @@
     {
      "id": "co_ft_draw_4",
      "text": "A draw's probably fair on what we've seen."
+    },
+    {
+     "id": "co_ft_draw_friendly_1",
+     "text": "A good workout for both sides. That's what these games are for.",
+     "only": "friendly"
+    },
+    {
+     "id": "co_ft_draw_friendly_2",
+     "text": "Nobody will lose any sleep over that one. Plenty learned on both sides.",
+     "only": "friendly"
     }
    ]
   },
@@ -1522,7 +1566,8 @@
    "lines": [
     {
      "id": "co_key_best_gk_1",
-     "text": "A top-class goalkeeper. Commanding in his area, great reflexes, and he's won his side plenty of points on his own."
+     "text": "A top-class goalkeeper. Commanding in his area, great reflexes, and he's won his side plenty of points on his own.",
+     "only": "league"
     },
     {
      "id": "co_key_best_gk_2",
