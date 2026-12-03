@@ -116,6 +116,30 @@ def squads():
     return out
 
 
+def foreign_squads():
+    """{club name: [player names]} for the foreign clubs you meet in the cups (3 Dec): Spain, Germany and Italy (their
+    world files) and the rest of Europe and South America (your career's squads for this season)."""
+    out = {}
+    for f in ("es", "de", "it"):
+        try:
+            clubs = {r["id"]: r["name"] for r in csv.DictReader(open(os.path.join(W, "data", "world", f + "_clubs.csv"),
+                                                                     encoding="utf-8"))}
+            for r in csv.DictReader(open(os.path.join(W, "data", "world", f + "_players.csv"), encoding="utf-8")):
+                out.setdefault(clubs.get(r.get("club"), f + str(r.get("club"))), []).append(r["Name"])
+        except (OSError, KeyError):
+            pass
+    save = os.path.join(W, "saves", "career.json")
+    if os.path.exists(save):
+        try:
+            e = json.load(open(save)).get("europe") or {}
+            for d in (e.get("clubs") or {}, e.get("south") or {}):
+                for cl in d.values():
+                    out.setdefault(cl["name"], []).extend(p["Name"] for p in cl.get("players", []))
+        except (ValueError, KeyError):
+            pass
+    return out
+
+
 def wanted():
     """[(voice, clip id, text)] - everything the commentary can say."""
     from gameplay.commentary import slug, score_text
@@ -124,10 +148,14 @@ def wanted():
         for l in m["lines"]:
             out.append((m["voice"], l["id"], l["text"]))
     names, seen = [], set()
-    for club, players in squads().items():
-        if club != "(free agents)":
+    english = squads()
+    for club, players in list(english.items()) + [(c, ps) for c, ps in foreign_squads().items() if c not in english]:
+        if club != "(free agents)" and club in english:   # (the foreign clubs' names: places())
             out.append(("comm", "club_" + slug(short(club)), short(club) + "."))
         sur = Counter(n.split()[-1] for n in players if n.strip())
+        if club not in english:                         # (a foreign side: surnames only - their squads share so
+            sur = Counter()                             #  many that full names would be 1,500 clips; the game says
+                                                        #  the surname when there's no full name)
         for n in players:
             n = n.strip()
             if not n:

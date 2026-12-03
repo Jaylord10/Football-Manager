@@ -165,6 +165,10 @@ class Commentary:
         n = self.names.get(p)
         if not n:
             return []
+        if n[0].startswith("fname_") and self.audio and \
+                not os.path.exists(os.path.join(AUDIO, "comm", n[0] + ".mp3")):
+            sur = n[1].split()[-1]                                  # (no full name made - a foreign player: his
+            n = ("name_" + slug(sur), sur)                          #  surname)
         if excited:                                                 # (name_x -> namex_x, fname_x -> fnamex_x)
             pre, rest = n[0].split("_", 1)
             return [("comm", pre + "x_" + rest, n[1].upper() + "!")]
