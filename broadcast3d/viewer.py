@@ -1301,7 +1301,10 @@ class Viewer(ShowBase):
                 t0 = (k - self._restart_id(k)) / 30.0                              # (the man caught offside: arms out,
                 if t0 < 1.8:                                                       #  "never!")
                     kind, t = "protest", 0.5
-            if kind is None and getattr(p, "keeper", False) and sp < 25:          # (a keeper, set for a shot)
+            if self._put_down(i, fr, k, kind, t):                            # (the ball going down out of his
+                kind = None                                                     #  hands for a goal kick: no kick)
+            if kind is None and getattr(p, "keeper", False) and sp < 25 and not (r and r[0] == "goal_kick"):
+                # (a keeper, set for a shot - not his own goal kick, or theirs)
                 gx = -HX if wx < 0 else HX
                 if math.hypot(rbx - gx, rby) < 30 and fr["o"] not in (range(0, 11) if i < 11 else range(11, 22)):
                     kind, t = "ready", 0.0
@@ -1683,6 +1686,14 @@ def _viewer_ball(self, fr, dt):
                 if u < 0.32:
                     bz = BALL_R + (bz - BALL_R) * abs(_m.cos(_m.pi * u / 0.32))
     r = fr.get("r")
+    if r and r[0] == "goal_kick" and 0 <= r[1] < len(self.players):       # (4 Dec: a keeper putting the ball
+        p = self.players[r[1]]                                              #  down for his goal kick: it's in his
+        pl = getattr(p, "mx_place", None)                                   #  hands until he's bent down with it)
+        if getattr(p, "keeper", False) and pl is not None and pl < PLACE_DOWN \
+                and _m.hypot(p.root.getX() - bx, p.root.getY() - by) < 2.0:
+            hx, hy, hz = p.hands()
+            u = max(0.0, (pl - (PLACE_DOWN - 0.25)) / 0.25)                 # (the last bit: onto the spot)
+            bx, by, bz = hx + (bx - hx) * u, hy + (by - hy) * u, hz + (bz - hz) * u
     if r and r[0] == "throw_in" and r[1] >= 0:                              # (a throw-in: in his hands)
         p = self.players[r[1]]
         kind, t = self.events.action(r[1], fr.get("k", 0))
@@ -2155,6 +2166,7 @@ TAIL_PACE = 2.0          # m/s: after a set piece, drawn and engine taker meet u
 RUNUP = {"free_kick": 2.4, "corner_kick": 2.0, "penalty": 2.6, "goal_kick": 3.0}   # (m he steps back from it)
 
 
+PLACE_DOWN = 1.05        # s: ...the ball's on the grass this long into it (the pack's "placing ball": bent down)
 PLACE_GK = 2.6           # s: a keeper putting the ball down for a goal kick before he walks back for his run-up
 
 
@@ -2193,8 +2205,8 @@ def _viewer_run_up(self, i, fr, wx, wy, fx, fy, sp, k, dt):
             st.pop(i, None)
         return wx, wy, fx, fy, sp, pose
     bx, by = to_world(fr["b"][0], fr["b"][1])
-    if math.hypot(wx - bx, wy - by) > 1.5:                                 # (still on his way to it)
-        st.pop(i, None)
+    if math.hypot(wx - bx, wy - by) > 1.5 or fr.get("bb") == "carry":     # (still on his way to it - or a keeper
+        st.pop(i, None)                                                    #  still walking it there in his hands)
         return wx, wy, fx, fy, sp, pose
     s = st.setdefault(i, {"at": 0.0, "w": 0.0, "go": None})
     s["at"] += dt
@@ -2206,7 +2218,7 @@ def _viewer_run_up(self, i, fr, wx, wy, fx, fy, sp, k, dt):
     dx, dy = dx / d, dy / d
     D = RUNUP[r[0]]
     kind, t = self.events.action(i, k)
-    if kind in KICKS + SHOTS and t < 0:                                     # (running up to it)
+    if kind in KICKS + SHOTS and t < 0 and not self._put_down(i, fr, k, kind, t):   # (running up to it)
         if s["go"] is None:
             s["go"] = (t, s["w"])
         t0, w0 = s["go"]
@@ -2930,6 +2942,20 @@ Viewer._dived = _viewer_dived
 Viewer._shield_side = _viewer_shield_side
 
 
+def _viewer_put_down(self, i, fr, k, kind, t):
+    """(4 Dec, Jay: "on the placing the ball he sort of kicks out") A keeper's goal kick: the ball going down out of
+    his hands onto the spot reads as a kick in the recording (it leaves him) - but it doesn't go anywhere.  True if
+    this "kick" is that."""
+    r = fr.get("r")
+    if kind not in KICKS or not (r and r[0] == "goal_kick" and r[1] == i) or t is None:
+        return False
+    F = self.m["frames"]
+    ke = max(0, min(len(F) - 1, k - int(round(t * 30.0))))
+    ka = min(len(F) - 1, ke + 12)
+    b0, b1 = F[ke]["b"], F[ka]["b"]
+    return math.hypot(b1[0] - b0[0], b1[1] - b0[1]) < 5.0 and bool(F[ka].get("r"))
+
+
 def _viewer_placing(self, i, fr, wx, wy, rbx, rby, sp, dt):
     """A keeper taking a goal kick: seconds since he got to the ball - he puts it down (the Mixamo men play the
     pack's "placing ball"); None otherwise.  (His walk back for the run-up waits for it: _run_up, PLACE_GK.)"""
@@ -2941,6 +2967,7 @@ def _viewer_placing(self, i, fr, wx, wy, rbx, rby, sp, dt):
 
 
 Viewer._placing = _viewer_placing
+Viewer._put_down = _viewer_put_down
 Viewer._gather = _viewer_gather
 Viewer._cam_tv = _viewer_cam_tv
 Viewer._keeper_dive = _viewer_keeper_dive
