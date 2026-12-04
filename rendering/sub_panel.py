@@ -369,6 +369,31 @@ class SubPanel:
                       "Your Tactics screen keeps what you'd picked - this is for this match only."):
             surface.blit(self.small.render(line_, True, DIM), (x0, y))
             y += 20
+        # (4 Dec, Jay: "add it to the tactics screen for whilst in a match") Each wide man's crossing, here too
+        team = engine.team0 if engine.my_team == 0 else engine.team1
+        from config import slots as slots_mod
+        wide = sorted((p for p in team if getattr(p, "is_active", True) and _crosses(p)),
+                      key=lambda p: (slots_mod.row(p.slot), -slots_mod.lane(p.slot)))
+        if wide:
+            y += 14
+            surface.blit(self.font.render("Crossing", True, WHITE), (x0, y))
+            surface.blit(self.small.render("How often", True, DIM), (x0 + 230, y + 3))
+            surface.blit(self.small.render("Where from", True, DIM), (x0 + 520, y + 3))
+            y += 26
+            step = max(28, min(34, (box.bottom - 44 - y) // len(wide)))
+            for p in wide:
+                ins = _instructions(p)
+                surface.blit(self.font.render(_label(p), True, GREY), (x0, y + 5))
+                surface.blit(self.font.render(self._fit(p.name, 170), True, WHITE), (x0 + 48, y + 5))
+                for col, (key, vals) in enumerate((("crossing", ("less", "normal", "more")),
+                                                    ("cross_from", ("early", "mixed", "byline")))):
+                    for n, v in enumerate(vals):
+                        b = pygame.Rect(x0 + 230 + col * 290 + n * 92, y, 86, step - 4)
+                        pygame.draw.rect(surface, (50, 110, 70) if ins.get(key) == v else ROW, b, border_radius=4)
+                        t_ = self.small.render(v.capitalize(), True, WHITE)
+                        surface.blit(t_, (b.centerx - t_.get_width() // 2, b.centery - t_.get_height() // 2))
+                        self.hits.append((b, "set_instr", (p, key, v)))
+                y += step
         msg = self.error or "S or Esc to go back to the match"
         surface.blit(self.font.render(msg, True, RED if self.error else DIM), (box.x + 18, box.bottom - 30))
 
