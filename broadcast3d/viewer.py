@@ -7,6 +7,11 @@ import sys, json, math, os
 from panda3d.core import loadPrcFileData
 OFF = "--live" not in sys.argv
 CLOSE = "--close" in sys.argv
+# (4 Dec, Jay: no shots that get near the players - the models aren't good enough yet.  Each of these cameras is
+#  kept below, switched off: True puts it back.)
+REPLAY_CAM = "--replay-cam" in sys.argv     # a goal's replay from behind the goal / side-on (off: the TV camera)
+PAUSE_ORBIT = "--pause-orbit" in sys.argv   # paused: circling the ball (off: the TV picture just stops)
+PENS_CAM = "--pens-cam" in sys.argv         # a shoot-out from behind the taker (off: the TV camera)
 FOLLOW = next((int(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--follow=")), None)
                                             # (--follow=0: a close camera on one player, e.g. a keeper)
 TEAMS = next((a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--teams=")), None)
@@ -1333,6 +1338,14 @@ class Viewer(ShowBase):
                                               getattr(self, "cam_fov", 36.0), getattr(self, "cam_tilt", 0.0))):
             self.cx, self.cy, self.cam_fov, self.cam_tilt = bx, by, 36.0, 0.0       # (never lose the camera)
             self.cam_v = [0.0, 0.0]
+        rp_now = bool(getattr(self, "replay", None))
+        if rp_now != getattr(self, "_rp_was", False) and not REPLAY_CAM:   # (into a replay or out of it, on the
+            self._rp_was = rp_now                                           #  TV camera: cut to where the ball is,
+            self._rp_snap = 10                                              #  as TV does - no long pan across; a
+        if getattr(self, "_rp_snap", 0) > 0:                                #  few frames, while the ball settles
+            self._rp_snap -= 1                                              #  where the replay has it)
+            self.cx, self.cy, self.cam_v = bx, by, [0.0, 0.0]
+            self.prev_b, self.bv = (bx, by), [0.0, 0.0]
         if fr.get("st") in ("halftime", "full_time", "et_break", "et_halftime"):
             self._cam_tv(fr, 0.0, 0.0, dt)                                   # (a break: the whole pitch, not the ball)
         else:
@@ -1354,7 +1367,7 @@ class Viewer(ShowBase):
             self.cam.setPos(118 * math.cos(a), 118 * math.sin(a), 52)       #  high up)
             self.cam.lookAt(0, 0, 0)
             self.camLens.setFov(42)
-        elif orbit is not None and not getattr(self, "replay", None):         # (paused: the camera circles the ball)
+        elif orbit is not None and PAUSE_ORBIT and not getattr(self, "replay", None):   # (paused: circling the ball)
             ox, oy = max(-HX + 2, min(HX - 2, bx)), max(-HY + 2, min(HY - 2, by))
             self.cam.setPos(ox + 15.0 * math.cos(orbit), oy + 15.0 * math.sin(orbit), 5.5)
             self.cam.lookAt(ox, oy, 0.8)
@@ -1378,9 +1391,9 @@ class Viewer(ShowBase):
                 zf = float(os.environ.get("FM3D_FOLLOW_ZOOM", "1"))    # (a check: closer in, e.g. 0.5)
                 self.cam.setPos(fx_ + sx * 9 * zf, (fy_ - 7 * zf) if fy_ > -HY + 1 else (fy_ + 9 * zf), 0.8 + 2.4 * zf)
             self.cam.lookAt(fx_, fy_, 0.8)
-        elif getattr(self, "replay", None):                                 # (a replay: see _replay_cam)
+        elif getattr(self, "replay", None) and REPLAY_CAM:                  # (a replay: see _replay_cam)
             self._replay_cam(bx, by, bz, dt)
-        elif fr.get("st") == "penalties" and not CLOSE and getattr(self, "cam_mode", 0) == 0:
+        elif fr.get("st") == "penalties" and PENS_CAM and not CLOSE and getattr(self, "cam_mode", 0) == 0:
             self._pens_cam(bx, by, dt)                                      # (a shoot-out: behind the taker)
         elif CLOSE or getattr(self, "cam_mode", 0) == 1:                    # (a close camera, for checking)
             self.cam.setPos(bx - 6, by - 14, 4.5)
