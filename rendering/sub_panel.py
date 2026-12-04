@@ -197,7 +197,8 @@ class SubPanel:
             row = next((r for r, a, d in self.hits if a == "role_menu" and d is p), None)
             if row is not None:
                 opts = _role_options(p)
-                mr = pygame.Rect(row.x, row.bottom + 2, 420, 8 + 44 * len(opts))
+                wide = _crosses(p)
+                mr = pygame.Rect(row.x, row.bottom + 2, 420, 8 + 44 * len(opts) + (78 if wide else 0))
                 if mr.bottom > box.bottom - 8:
                     mr.bottom = row.y - 2
                 pygame.draw.rect(surface, (22, 28, 38), mr, border_radius=6)
@@ -213,6 +214,20 @@ class SubPanel:
                     surface.blit(self.small.render(self._fit(desc, mr.w - 24), True, GREY), (orr.x + 8, orr.y + 22))
                     self.hits.append((orr, "set_role", (p, rid)))
                     yy += 44
+                if wide:                                     # (4 Dec, Jay: his crossing, changed during the game)
+                    ins = _instructions(p)
+                    yy += 4
+                    for label, key, vals in (("Crossing", "crossing", ("less", "normal", "more")),
+                                             ("Cross from", "cross_from", ("early", "mixed", "byline"))):
+                        surface.blit(self.font.render(label, True, GREY), (mr.x + 12, yy + 6))
+                        for n, v in enumerate(vals):
+                            b = pygame.Rect(mr.x + 112 + n * 100, yy + 2, 94, 28)
+                            on = ins.get(key) == v
+                            pygame.draw.rect(surface, (50, 110, 70) if on else ROW, b, border_radius=4)
+                            t = self.small.render(v.capitalize(), True, WHITE)
+                            surface.blit(t, (b.centerx - t.get_width() // 2, b.y + 6))
+                            self.hits.append((b, "set_instr", (p, key, v)))
+                        yy += 36
                 self.hits.append((box, "close_menu", None))
         msg = self.error or "S or Esc to go back to the match"
         surface.blit(self.small.render(msg, True, RED if self.error else DIM), (lx, box.bottom - 24))
@@ -281,6 +296,9 @@ class SubPanel:
                 p, rid = data
                 set_role(p, rid)
                 self.role_menu = None
+            elif action == "set_instr":
+                p, key, v = data
+                set_instruction(engine, p, key, v)           # (the list stays open: you see it change)
             elif action == "close_menu":
                 self.role_menu = None
             return
@@ -487,6 +505,29 @@ def _role_name(p):
         return lib.role_for(p).name.split(" (")[0]
     except Exception:
         return "Role"
+
+
+def _crosses(p):
+    """Is he one who crosses - a full-back, wing-back, wide midfielder or winger (the Tactics screen's choice)?"""
+    from config import slots
+    return slots.kind(getattr(p, "slot", p.role)) in ("FB", "WM", "WB", "W")
+
+
+def _instructions(p):
+    import roles.library as lib
+    return lib.instructions_for(p)
+
+
+def set_instruction(engine, p, key, value):
+    """(4 Dec, Jay: "I'd like to be able to change player individual tactics during the game") His crossing
+    ("crossing": less / normal / more) or where he crosses from ("cross_from": early / mixed / byline), now, for
+    the rest of this match.  Kept by his spot in the side, as the Tactics screen keeps it (core/database.py
+    INSTRUCTIONS - read afresh every time he decides, roles/library.instructions_for)."""
+    import core.database as database
+    slot = getattr(p, "slot", p.role)
+    database.INSTRUCTIONS.setdefault(p.team, {}).setdefault(slot, {})[key] = value
+    changes = engine.__dict__.setdefault("instruction_changes", [])
+    changes.append((engine.match_minute() if engine.match_state != "halftime" else 45, p.name, key, value))
 
 
 def set_role(p, rid):
