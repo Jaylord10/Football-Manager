@@ -37,10 +37,13 @@ LEAD_MAX = 12.0         # a chance is shown from the start of its move - but no 
 LEAD_MIN = 4.0          # ...and no less (a corner, a quick break: you see it set up)
 TAIL = {"shot": 3.5, "goal": 8.0, "card": 3.5, "penalty": 3.0}   # s shown after it
 LEAD = {"card": 5.0, "penalty": 5.0}                             # (the foul: a few seconds before it)
+KICKOFF = 4.0           # s of each half's kick-off shown
+CHANCE_SPEED = 2        # the speed a chance is shown at (x real time; +/- change it)
 QUIET_RATE = 45.0       # s of football per s of watching in a quiet spell (about 3 match minutes a second)
 SLACK = 3.0             # (the engine plays this much further still, so the picture's never held up by it)
 MAX_AHEAD = 60.0        # the most the engine gets ahead (a window waiting to be shown)
-BUDGET = 0.022          # s of real time per drawn frame the engine may spend playing ahead
+BUDGET = 0.030          # s of real time per drawn frame the engine may spend playing ahead (the quiet spells
+                        #  go as fast as the computer can play the match: about 30-60 s of football a second)
 PLAYING = ("first_half", "second_half", "et_first", "et_second")
 
 
@@ -70,6 +73,19 @@ class _GhostBall:
         return getattr(self._b, name)
 
 
+def _minute(e):
+    """The clock as the score bar shows it: 63, or 45+2 in added time (MatchEngine._build_match_info)."""
+    import gameplay.match_engine as me
+    if e.match_state in ("first_half", "second_half"):
+        over = e.half_elapsed - me.HALF_DURATION_REAL
+        if over >= 0:
+            return f"{45 if e.match_state == 'first_half' else 90}+{int(over * 45.0 / me.HALF_DURATION_REAL) + 1}"
+    return e.match_minute()
+
+
+HALF_LABEL = {"first_half": "1ST", "second_half": "2ND", "et_first": "ET1", "et_second": "ET2"}
+
+
 class Snap:
     """The match at one moment (every 1/60 s of football played ahead): enough to draw it."""
     __slots__ = ("t", "score", "state", "minute", "players", "ball", "frame3d")
@@ -79,7 +95,7 @@ class Snap:
         self.t = e.time_elapsed
         self.score = list(e.score)
         self.state = e.match_state
-        self.minute = e.match_minute()
+        self.minute = _minute(e)
         b = e.ball
         self.players = [(p, Vector2(p.pos), Vector2(p.facing), b.owner is p, getattr(p, "is_active", True))
                         for p in e.team0 + e.team1]
@@ -110,11 +126,22 @@ class Highlights:
 
     # ── the choice ──
     def cycle(self, e):
+        was = self.mode
         i = MODES.index(self.mode)
         self.mode = MODES[(i + 1) % len(MODES)]
         self.note_until = time.time() + 2.5
+        self.set_speed(e, was)
         if self.mode == "full":
             self._drop_ahead(e)
+
+    def set_speed(self, e, was="full"):
+        """The chances are shown at CHANCE_SPEED (a 12 s move in 6 s - like TV highlights, nearly as it happened);
+        back to the full match, the speed you watch that at.  (+ / - still change it either way.)"""
+        if was == "full" and self.mode != "full":
+            self.full_speed = getattr(e, "match_speed", 8)
+            e.match_speed = CHANCE_SPEED
+        elif was != "full" and self.mode == "full":
+            e.match_speed = getattr(self, "full_speed", e.match_speed)
 
     def label(self):
         return LABEL[self.mode]
@@ -137,12 +164,17 @@ class Highlights:
         if self.show_t is None:
             self.show_t = e.time_elapsed
             self.snap = Snap(e)
+        if e.match_state in PLAYING and e.match_state != getattr(self, "_half", None):
+            self._half = e.match_state                  # (each half's kick-off is shown - the 3D view starts
+            t = max(self.show_t, e.time_elapsed)        #  its picture of each half there too)
+            self.windows.append([t, t + KICKOFF])
+            self.windows.sort()
         holding = e._3d_on() and e.live3d.holding()     # (the 3D view's showing a goal again: wait for it)
         self._play_ahead(e)
         if not holding:
             self._move_on(e, real_dt)
         e._view = self.snap
-        e._shown_t = self.show_t if not e._3d_on() else e._shown_t
+        e._shown_t = self.show_t if not e._3d_on() else getattr(e, "_shown_t", self.show_t)
         if self.quiet:
             self._skip_calls(e)
 
@@ -224,14 +256,16 @@ class Highlights:
         see) - anything queued for before the picture's moment goes."""
         for who in (getattr(e, "commentary", None), getattr(e, "crowd", None)):
             if who is not None and getattr(who, "queue", None):
-                who.queue = [q for q in who.queue if q["t"] > self.show_t]
+                who.queue = [q for q in who.queue if q["t"] > self.show_t + 1.0]   # (and the next moment's: the
+                #  picture jumps on before they'd be heard)
 
     def _drop_ahead(self, e):
         """Back to the full match: the picture jumps to where the engine is (what's been played ahead is shown
         no more - a few seconds at most)."""
         self.buf.clear()
         self.windows = []
-        self.show_t = e.time_elapsed
+        self.show_t = None                  # (picked up afresh if a highlights mode's chosen again)
+        self._last = None
         self.snap = None
         self.quiet = False
         e._view = None

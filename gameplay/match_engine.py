@@ -176,6 +176,7 @@ class MatchEngine:
         # it's behind the engine (None: the engine's own moment, as always).
         from gameplay import highlights as highlights_mod
         self.highlights = highlights_mod.Highlights(os.environ.get("FM_HIGHLIGHTS", "full"))
+        self.highlights.set_speed(self)
         self._view = None
         # (27 Nov: the decision scoreboard - ai/scoreboard.py - or the old checklist as a backup; B switches, kept for
         #  the next match like the view)
@@ -1464,8 +1465,10 @@ class MatchEngine:
                 self.screen.blit(t, t.get_rect(center=box.center))
 
         match_info = self._build_match_info()
-        if view is not None and score3d is None:          # (the clock and score of the moment shown)
+        if view is not None:                              # (the clock of the moment shown)
+            from gameplay.highlights import HALF_LABEL
             match_info["game_minute"] = view.minute
+            match_info["half_label"] = HALF_LABEL.get(view.state, match_info.get("half_label"))
         self.ui_renderer.draw_ui(
             self.window, score3d if score3d is not None else (view.score if view is not None else self.score),
             view.t if view is not None else self.time_elapsed, ball, match_info
@@ -1504,6 +1507,12 @@ class MatchEngine:
                 stats=self.stats.as_dict([round(100 * f / total) for f in self.possession_frames])
             )
 
+        if view is not None and not quiet:                # (watching the highlights: says so, in the corner)
+            surf = self.ui_renderer.normal_font.render(self.highlights.label().upper(), True, (255, 230, 140))
+            box = pygame.Surface((surf.get_width() + 14, surf.get_height() + 8), pygame.SRCALPHA)
+            box.fill((0, 0, 0, 150))
+            box.blit(surf, (7, 4))
+            self.screen.blit(box, (FIELD_MARGIN + 8, FIELD_MARGIN + 8))
         if time.time() < self.highlights.note_until:
             msg = "Watching: " + self.highlights.label() + "  - H to change (Full / Extended / Key)"
             surf = self.ui_renderer.normal_font.render(msg, True, (255, 255, 255))
