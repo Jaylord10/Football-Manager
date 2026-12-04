@@ -299,6 +299,24 @@ ACTIONS = {
              (0.18, {"hip_r": 80, "knee_r": 8, "ankle_r": -20, "hip_l": 4, "knee_l": 26, "turn": 16, "twist": 10,
                      "lean": -12, "chest": -4, "out_l": 55, "arm_l": 25, "elbow_l": 30, "out_r": 35}),
              (0.44, N)],
+    # (4 Dec, Jay: "players kicking straight ahead to cross the ball sideways") A sudden ball played sideways - a
+    # cross, a switch - with the foot across his body: the instep kick's swing, his hips and shoulders opening
+    # towards where it's going, the leg swept through across him and a long follow-through, turning with it.  (The
+    # Mixamo body plays the pack's "Chip" for it - mixamo.py; the 3D view turns him - viewer.py _sweep_turn.)
+    "sweep": [(-0.32, N),
+              (-0.20, {"hip_l": 30, "knee_l": 14, "ankle_l": 10, "hip_r": -18, "knee_r": 70, "ankle_r": -20,
+                       "turn": -14, "out_l": 40, "arm_l": 15, "elbow_l": 30, "out_r": 20, "arm_r": -15}),
+              (-0.10, {"hip_r": -28, "knee_r": 100, "ankle_r": -20, "hip_l": 16, "knee_l": 30, "turn": -20,
+                       "twist": -8, "lean": -2, "tilt": -6, "out_l": 60, "arm_l": 15, "elbow_l": 30, "out_r": 30,
+                       "arm_r": -20}),
+              (0.00, {"hip_r": 34, "knee_r": 26, "ankle_r": -15, "hipout_r": -10, "hip_l": 12, "knee_l": 34,
+                      "turn": 14, "twist": 12, "lean": -8, "tilt": -6, "out_l": 60, "arm_l": 20, "elbow_l": 25,
+                      "out_r": 40, "arm_r": -20}),
+              (0.20, {"hip_r": 70, "knee_r": 10, "ankle_r": -20, "hipout_r": -30, "hip_l": 4, "knee_l": 26,
+                      "turn": 30, "twist": 20, "lean": -10, "out_l": 55, "arm_l": 25, "elbow_l": 30, "out_r": 35}),
+              (0.42, {"hip_r": 30, "knee_r": 30, "hipout_r": -22, "hip_l": 6, "knee_l": 22, "turn": 28,
+                      "twist": 14, "lean": -4, "out_l": 35, "elbow_l": 30, "out_r": 20}),
+              (0.70, N)],
     # (27 Nov, Jay: "an animation for a sideways pass") A pass square, across his body to his left, with the inside
     # of the right foot: the standing foot planted beside the ball and pointed where it's going, the hips opening
     # that way; the right leg swung out to the side (a short backswing, knee bent ~40 deg), then brought across in
@@ -1473,7 +1491,7 @@ def _make(actor):
     for name, keys in ACTIONS.items():
         variants = [(name, keys)]
         if name in ("dive", "recover", "kick", "shot", "touch", "tackle", "punt", "cut", "brake", "slide", "shield", "boxmark", "fouled",
-                    "pass", "sidepass", "loft", "flick", "backheel", "hurt", "stumble", "volley", "thigh", "stepover", "dragback",
+                    "pass", "sidepass", "sweep", "loft", "flick", "backheel", "hurt", "stumble", "volley", "thigh", "stepover", "dragback",
                     "finish", "dink", "legblock", "poke", "flinch", "opentouch", "backtouch", "layoff",
                     "heavytouch", "dropstep", "dropshoulder", "slice"):
             variants.append((name + "_m", [(t, mirror(p) if isinstance(p, dict) else p) for t, p in keys]))

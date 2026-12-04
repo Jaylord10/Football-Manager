@@ -45,7 +45,7 @@ JOG8 = [(-180, "jog_backward"), (-135, "jog_backward_diagonal_2"), (-90, "jog_st
 JOG_UPTO = 2.4             # m/s: the jogs, up to here...
 JOG_BLEND = 0.8            # ...blending into the runs over this much more
 LOOK_BACK = 115.0          # degrees: running on with the ball this far behind him - a look back over his shoulder
-KICKS = ("kick", "shot", "finish", "pass", "cross", "clear", "dink", "volley", "lob", "chip", "drive")
+KICKS = ("kick", "shot", "finish", "pass", "cross", "clear", "dink", "volley", "lob", "chip", "drive", "sweep")
 # Our figure's ways of standing and moving that the motion capture covers itself (standing about, side-steps,
 # backpedalling) - anything else of ours (celebrating, clapping, hands on hips / knees, calling for it) is copied
 DESPAIR_TO = 1.0                         # (m/s: running faster than that, he keeps our figure's despair)
@@ -59,6 +59,7 @@ CLIPS = {("kick", False): "kick_soccerball_2", ("pass", False): "kick_soccerball
          ("shot", False): "strike_foward_jog", ("shot", True): "strike_foward_jog",
          ("finish", False): "strike_foward_jog", ("finish", True): "strike_foward_jog",
          ("dink", False): "Chip", ("dink", True): "Chip", ("loft", False): "Chip", ("loft", True): "Chip",
+         ("sweep", False): "Chip", ("sweep", True): "Chip",     # (4 Dec: a sudden ball sideways, across him)
          ("header", False): "header_soccerball", ("header", True): "header_soccerball",
          ("clearheader", False): "header_soccerball", ("clearheader", True): "header_soccerball",   # (30 Nov:
          #  a defensive header - always the full leap, never the standing nod)

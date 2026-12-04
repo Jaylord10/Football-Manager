@@ -1211,6 +1211,9 @@ class Viewer(ShowBase):
             kind, t = self.events.action(i, k)
             p.mx_var = self.events.variant(i) if kind is not None else None
             p.mx_place = self._placing(i, fr, wx, wy, rbx, rby, sp, dt) if getattr(p, "keeper", False) else None
+            if kind == "sweep" or kind in ACROSS and self._kick_off(i, k, t) > SWEEP_FROM:   # (his body opening
+                fx, fy = self._sweep_turn(i, k, t, fx, fy)                      #  to where it's going, turning through
+                                                                                #  - a shot hit across him too)
             if kind is None and sp_pose is not None:
                 kind, t = sp_pose
             if kind is None and getattr(self, "_shake", {}).get(i) and fr.get("st") == "full_time":
@@ -2145,13 +2148,14 @@ def _viewer_left_foot(self, i, p, kind, t, k):
     ke = max(0, min(len(F) - 1, int(round(k - t * 30))))
     fe = F[ke]
     x, y, fx, fy = fe["p"][i][:4]
-    if kind in ("pass", "sidepass", "flick", "backheel"):           # (which way the ball went, against his facing)
+    if kind in ("pass", "sidepass", "sweep", "flick", "backheel") or kind in ACROSS and self._kick_off(i, k, t) > SWEEP_FROM:
         f3 = F[min(len(F) - 1, ke + 3)]
         dx, dy = f3["b"][0] - fe["b"][0], f3["b"][1] - fe["b"][1]
         across = fx * dy - fy * dx                                  # (engine y down: + = to his right)
-        if math.hypot(dx, dy) > 0.1 and abs(_kick_angle(fx, fy, dx, dy)) > 60:
+        if math.hypot(dx, dy) > 0.1 and (kind in ("sweep",) + ACROSS or abs(_kick_angle(fx, fy, dx, dy)) > 60):
+            # (a sweep: always the foot across him - Jay: a right winger crosses with his right foot, across his body)
             # across his body with the inside of the other foot; a flick / back-heel with the foot on that side
-            return across > 0 if kind in ("pass", "sidepass") else across < 0
+            return across > 0 if kind in ("pass", "sidepass", "sweep") + ACROSS else across < 0
     px, py = to_world(x, y)
     bx, by = to_world(fe["b"][0], fe["b"][1])
     fwx, fwy = fx, -fy
@@ -2942,6 +2946,42 @@ Viewer._dived = _viewer_dived
 Viewer._shield_side = _viewer_shield_side
 
 
+def _viewer_kick_off(self, i, k, t):
+    """Degrees round from the way he was facing to the way his kick went."""
+    F = self.m["frames"]
+    ke = max(1, min(len(F) - 1, int(round(k - t * 30))))
+    f3 = F[min(len(F) - 1, ke + 3)]
+    dx, dy = f3["b"][0] - F[ke]["b"][0], f3["b"][1] - F[ke]["b"][1]
+    p = F[ke - 1]["p"][i]
+    return _kick_angle(p[2], p[3], dx, dy) if math.hypot(dx, dy) > 0.1 else 0.0
+
+
+def _viewer_sweep_turn(self, i, k, t, fx, fy):
+    """A sweep (a sudden ball sideways, across him): he faces part of the way round to where it went - opening up
+    as he shapes to hit it, more of the way round as he follows through (engine directions)."""
+    F = self.m["frames"]
+    ke = max(0, min(len(F) - 1, int(round(k - t * 30))))
+    f3 = F[min(len(F) - 1, ke + 3)]
+    dx, dy = f3["b"][0] - F[ke]["b"][0], f3["b"][1] - F[ke]["b"][1]
+    if math.hypot(dx, dy) < 0.1 or math.hypot(fx, fy) < 1e-6:
+        return fx, fy
+    a0, a1 = math.atan2(fy, fx), math.atan2(dy, dx)
+    d = (a1 - a0 + math.pi) % (2 * math.pi) - math.pi
+    if t < 0:
+        u = SWEEP_OPEN * _smooth(max(0.0, (t + 0.30) / 0.30))
+    else:
+        u = SWEEP_OPEN + (SWEEP_THROUGH - SWEEP_OPEN) * _smooth(min(1.0, t / 0.35))
+        if t > 0.5:                                                         # (and back to his own way after)
+            u *= max(0.0, 1.0 - (t - 0.5) / 0.2)
+    a = a0 + d * u
+    return math.cos(a), math.sin(a)
+
+
+def _smooth(u):
+    u = max(0.0, min(1.0, u))
+    return u * u * (3 - 2 * u)
+
+
 def _viewer_put_down(self, i, fr, k, kind, t):
     """(4 Dec, Jay: "on the placing the ball he sort of kicks out") A keeper's goal kick: the ball going down out of
     his hands onto the spot reads as a kick in the recording (it leaves him) - but it doesn't go anywhere.  True if
@@ -2968,6 +3008,8 @@ def _viewer_placing(self, i, fr, wx, wy, rbx, rby, sp, dt):
 
 Viewer._placing = _viewer_placing
 Viewer._put_down = _viewer_put_down
+Viewer._sweep_turn = _viewer_sweep_turn
+Viewer._kick_off = _viewer_kick_off
 Viewer._gather = _viewer_gather
 Viewer._cam_tv = _viewer_cam_tv
 Viewer._keeper_dive = _viewer_keeper_dive
@@ -3000,7 +3042,7 @@ class Events:
         self.last = None         #  Mixamo men's own moves (broadcast3d/mixamo.py); last: the event action() chose
 
     RANK = {"fouled": 8, "despair": 0, "kneeslide": 7, "throwin": 6, "punt": 5, "bowl": 5, "shot": 4, "header": 3, "tackle": 3,
-            "kick": 2, "pass": 2, "sidepass": 2, "loft": 2, "flick": 2, "backheel": 2, "touch": 1, "hurt": 8, "stumble": 3,
+            "kick": 2, "pass": 2, "sidepass": 2, "sweep": 2, "loft": 2, "flick": 2, "backheel": 2, "touch": 1, "hurt": 8, "stumble": 3,
             "innocent": 5, "catch": 4, "gkthrow": 5, "splitstep": 3, "slap": 6, "applaud": 1, "contest": 3,
             "flickhead": 3, "volley": 2, "chest": 1, "thigh": 1, "stepover": 1, "spread": 4, "reachup": 4,
             "smother": 6, "finish": 4, "dink": 4, "legblock": 4, "bodyblock": 4, "poke": 3, "flinch": 1,
@@ -3038,7 +3080,7 @@ class Events:
         return self.var.get(self.last) if self.last and self.last[0] == i else None
 
 
-KICKS = ("kick", "pass", "sidepass", "loft", "flick", "backheel", "slice")
+KICKS = ("kick", "pass", "sidepass", "sweep", "loft", "flick", "backheel", "slice")
 TOUCHES = ("touch", "opentouch", "backtouch", "heavytouch")      # (the first touch, however he took it)
 TOUCH_OPEN_WIDE = 22.0   # m from the middle: a ball played forward to a man this wide - he takes it side-on (opentouch)
 TOUCH_FORWARD = 0.4      # (the ball travelling up the pitch: its direction against the way his team attacks, cos > this)
@@ -3070,6 +3112,12 @@ def _kick_angle(fx, fy, dx, dy):
 
 
 SIDEPASS_FROM = 65.0    # deg from the way he faces: played this far round (and not lifted) - a sideways pass, across him
+SWEEP_FROM = 55.0       # ...lifted or hit hard this far round: a sweep across him (4 Dec, Jay: "kicking straight ahead
+                        #  to cross the ball sideways" - a cross, a switch; the foot across his body, the body opening)
+ACROSS = ("kick", "loft", "slice", "shot", "finish", "dink", "volley")   # (Jay: "everything where you kick across
+                        #  yourself" - any of these hit SWEEP_FROM or more round: the body opening, the foot across)
+SWEEP_OPEN = 0.4        # of the way round to where it's going: his body open at the strike...
+SWEEP_THROUGH = 0.8     # ...and turned through by the end of his follow-through
 
 
 def _kick_kind(F, k, i, v):
@@ -3085,6 +3133,8 @@ def _kick_kind(F, k, i, v):
         return "backheel"
     if ang > 115:
         return "flick"
+    if ang > SWEEP_FROM and (vz > 3.0 or v >= 13.0):
+        return "sweep"                                                      # (lifted or hit, sideways - 4 Dec)
     if ang > SIDEPASS_FROM and vz <= 3.0:
         return "sidepass"                                                   # (square, across his body - 27 Nov)
     if ang > 60 or v < 13.0:
