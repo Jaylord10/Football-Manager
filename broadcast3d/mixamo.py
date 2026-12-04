@@ -116,6 +116,7 @@ AIM = {"pelvis": ("spine_01", "Spine"), "spine_01": ("spine_02", "Spine2"), "spi
        "thigh.r": ("calf.r", "RightLeg"), "calf.r": ("foot.r", "RightFoot"), "foot.r": ("ball.r", "RightToeBase")}
 # Leaves (no child to aim at): they take the turn their parent took
 LEAF_FROM = {"head": "neck_01", "ball.l": "foot.l", "ball.r": "foot.r"}
+ARMS = {"LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand", "RightShoulder", "RightArm", "RightForeArm", "RightHand"}
 # His chain, parents first (the joints we pose while retargeting)
 CHAIN = ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head",
          "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand", "RightShoulder", "RightArm", "RightForeArm", "RightHand",
@@ -403,8 +404,9 @@ class Retarget:
                 c.removeNode()
             self.ctrl = None
 
-    def apply(self, w):
-        """Pose him: the motion capture (from his twin), blended towards our figure's pose by w (0-1)."""
+    def apply(self, w, only=None):
+        """Pose him: the motion capture (from his twin), blended towards our figure's pose by w (0-1).  only: just
+        these joints copy ours (ARMS: a keeper walking with the ball in his hands - his legs his own)."""
         from panda3d.core import LQuaternionf, Point3
         if self.ctrl is None:
             self._control()
@@ -417,15 +419,22 @@ class Retarget:
         for d in CHAIN:
             parent_q = world[PARENT[d]] if d in PARENT else self.pw_q
             q = self.mx[d].getQuat(root)
-            if w > 0.001:
+            wd = w if only is None or d in only else 0.0
+            if wd > 0.001:
                 s = self.src_of.get(d)
                 rq = self.F[d] * self.sx[s].getQuat(root) if s is not None else self.rest_local[d][0] * parent_q
-                q = _nlerp(q, rq, w)
+                if only is not None and d in PARENT:    # (arms only: each bone turned against its parent as ours
+                    s_par = self.src_of.get(PARENT[d])  #  is - his chest stays where his running has it)
+                    if s_par is not None:
+                        ours_par = self.F[PARENT[d]] * self.sx[s_par].getQuat(root)
+                        inv_o = LQuaternionf(ours_par); inv_o.invertInPlace()
+                        rq = rq * inv_o * parent_q
+                q = _nlerp(q, rq, wd)
             inv = LQuaternionf(parent_q); inv.invertInPlace()
             self.ctrl[d].setQuat(q * inv)
             world[d] = q
         hp = self.mx["Hips"].getPos(root)
-        if w > 0.001:                       # (his hips go where ours go, scaled to his height: crouching, diving...)
+        if w > 0.001 and only is None:      # (his hips go where ours go, scaled to his height: crouching, diving...)
             ps = self.sx["pelvis"].getPos(root)
             hp = hp * (1.0 - w) + (self.pd0 + (ps - self.ps0) * self.k) * w
         self.ctrl["Hips"].setPos(self.pw_inv.xformPoint(Point3(hp)))
@@ -760,6 +769,8 @@ class Mix:
         special = acts is None and ((name is not None and wgt > 0.2 and base not in RUN_THROUGH)
                                     or getattr(ap, "roll", 0.0) > 1.0 or getattr(ap, "lift", 0.0) > 0.05
                                     or moods > 0.3 or getattr(ap, "force_stand", None))
+        if special:                                     # (4 Dec, Jay: a keeper with the ball in his hands "slides
+            self.arms_only = base == "cradle"           #  about": only his arms copy ours - his legs walk and run)
         ap.a.hide(); self.a.show()
         acts = self._ease(acts, dt)
         # One of our own moves: he copies our figure - easing in and out of it over a tenth of a second or so (but no
@@ -771,7 +782,7 @@ class Mix:
         if self.w_rt < 0.002 and not special:
             self.rt.release()                                  # (just the motion capture: he plays it himself)
         else:
-            self.rt.apply(self.w_rt)
+            self.rt.apply(self.w_rt, ARMS if getattr(self, "arms_only", False) else None)
         self._hold()
         if SNAP:
             self._snap_check()
@@ -811,7 +822,10 @@ class Mix:
             rgt = (vel[0] * math.cos(hd) + vel[1] * math.sin(hd)) / vl
         ang = math.degrees(math.atan2(rgt, fwd))
         moving = min(1.0, max(0.0, (sp - 0.4) / 0.8))
-        target[self.idle] = 1.0 - moving
+        idle = self.idle
+        if getattr(self, "arms_only", False) and self.w_rt > 0.002 and "Breathing_Idle" in self.anims:
+            idle = "Breathing_Idle"                     # (the ball in his hands: standing up, not crouched to save)
+        target[idle] = 1.0 - moving
         FW = self.forward
         jog = 1.0 - min(1.0, max(0.0, (sp - JOG_UPTO) / JOG_BLEND)) if all(n in self.anims for _, n in JOG8) else 0.0
         if self.keeper and sp < 3.0 and 55 < abs(ang) < 125 and "Goalkeeper_Sidestep_M" in self.anims:

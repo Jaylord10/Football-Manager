@@ -1100,6 +1100,8 @@ class Viewer(ShowBase):
             cn.setShaderInput("crowd_amt", cur)
         self._crowd_amts = amts
         for i, (p, (x, y, fx, fy, sp, state, act, *_)) in enumerate(zip(self.players, fr["p"])):
+            if getattr(p, "keeper", False):                                 # (4 Dec, Jay: "he glides out without
+                sp = max(sp, self._moved(i, fr))                            #  running" - see _moved)
             if cel:
                 mine = (i < 11) == (cel[0] == 0)
                 p.mood = "scorer" if i == cel[1] else ("joy" if mine else "sad") if not getattr(p, "keeper", False) else None
@@ -1232,6 +1234,11 @@ class Viewer(ShowBase):
             if kind == "throwin":                                           # (facing the way he throws it)
                 fx, fy = self._throw_dir(i, k, t, fx, fy)
                 wy = self._throw_spot(wy, t if th is None else max(t, -1.2))  # (feet on or behind the line)
+            if getattr(p, "keeper", False) and fr.get("bb") == "carry" and fr["o"] == i:
+                a_ = self.m["frames"][max(0, k - 6)]["p"][i]                # (4 Dec: walking a goal kick's ball to
+                dx_, dy_ = x - a_[0], y - a_[1]                             #  his spot - facing the way he walks,
+                if math.hypot(dx_, dy_) > 3.0:                              #  not side-stepping across in his set
+                    fx, fy = dx_ / math.hypot(dx_, dy_), dy_ / math.hypot(dx_, dy_)   # crouch)
             p.update(wx, wy, fx, -fy, sp, dt, act, vel=vel, ball=(rbx, rby))
             dv = fr["p"][i][7] if len(fr["p"][i]) > 7 else ""
             if dv == "preparing" and getattr(p, "keeper", False) and self._saves_soon(i, k):
@@ -1275,6 +1282,9 @@ class Viewer(ShowBase):
                 kind, t = self._contact(i, p, fr, wx, wy, fx, fy, sp, r)        # (jockeying, tugging, barging)
             else:
                 p.barge = 0.0
+            if getattr(p, "keeper", False) and fr.get("bb") == "carry" and fr["o"] == i and kind != "catch":
+                kind, t = "cradle", 0.5             # (4 Dec: carrying a goal kick's ball to his spot - the moves
+                                                    #  read off the ball were "touches", a crouch every half second)
             if kind is None and getattr(p, "keeper", False) and fr["o"] == i and fr.get("gf") != i:   # (in his hands)
                 kind, t = "cradle", 0.5
             if kind is None and getattr(p, "keeper", False) and r and r[0] == "free_kick" and (i < 11) != (r[1] < 11):
@@ -2423,6 +2433,22 @@ def _viewer_throw_dir(self, i, k, t, fx, fy):
     return (dx / d, dy / d) if d > 1e-3 else (fx, fy)
 
 
+MOVED_JUMP = 120.0       # px/s: faster than this between frames is the engine putting him somewhere, not running
+
+
+def _viewer_moved(self, i, fr):
+    """How fast he's really going (px/s), from where he was a few frames ago.  A keeper getting across his goal or
+    coming off his line is moved by the engine without his speed being set (it's nought in the recording a third
+    of the time he's moving), so without this he was drawn standing still - set, crouched - while gliding about."""
+    F = self.m["frames"]
+    k = fr.get("k", 0)
+    if k < 3:
+        return 0.0
+    a, b = F[k - 3]["p"][i], fr["p"][i]
+    v = math.hypot(b[0] - a[0], b[1] - a[1]) * 10.0           # (3 frames at 30 a second)
+    return v if v < MOVED_JUMP else 0.0
+
+
 THROW_AT_BALL = 1.2      # m: the thrower this close to the ball has got to it (and picks it up)
 THROW_IN_HANDS = 0.5     # s: ...and has it in his hands this long after (mixamo.py: the keeper's scoop)
 THROW_LOOK = 38.0        # degrees: holding it, he looks this far up and down the line...
@@ -2886,6 +2912,7 @@ Viewer._walk_offs = _viewer_walk_offs
 Viewer._scan = _viewer_scan
 Viewer._dragback = _viewer_dragback
 Viewer._throw_spot = _viewer_throw_spot
+Viewer._moved = _viewer_moved
 Viewer._throw_hold = _viewer_throw_hold
 Viewer._throw_look = _viewer_throw_look
 Viewer.THROW_BACK = 0.35           # m: the thrower's middle this far outside the pitch while he throws
