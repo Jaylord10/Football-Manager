@@ -600,6 +600,17 @@ class Mix:
             return one("soccer_penalty_kick", 22)
         if base == "header" and ap.sp <= SWING_FROM and sd % 2 == 0:
             return one("header_soccerball_2", 32, mirror=False)
+        if base == "throwhold" and "goalkeeper_scoop" in A and "throw_in" in A:
+            # (4 Dec, Jay) Waiting to take a throw-in: bends and scoops the ball up (the keeper's scoop, from
+            # standing to the ball at his chest), then up behind his head and held there (the throw's own frame)
+            return [(-99.0, 0.0, "goalkeeper_scoop", SCOOP_FROM, 1.0, False),
+                    (SCOOP_FOR, SCOOP_FOR, "throw_in", THROW_CHEST, 0.0, False),
+                    (SCOOP_FOR + 0.45, SCOOP_FOR + 0.45, "throw_in", THROW_HOLD, 0.0, False)]
+        if base == "throwin" and var == "held" and "throw_in" in A:
+            # ...and the throw from there: still behind his head until THROW_GO s before it goes, then the throw
+            # (its run-up step and the ball taken back to his chest left out - it's been up there all along)
+            go = -(info()["throw_in"]["moment"] - THROW_HOLD) / 30.0
+            return [(-99.0, go, "throw_in", THROW_HOLD, 0.0, False), (go, go, "throw_in", THROW_HOLD, 1.0, False)]
         clip = CLIPS.get((base, ap.sp > SWING_FROM))
         if clip:                                        # (the moves with the ball we had already)
             if left:
@@ -908,6 +919,10 @@ LOG = os.environ.get("FM_MX_LOG") in ("1", "2")
 LOG2 = os.environ.get("FM_MX_LOG") == "2"      # (testing: print each motion-captured move as it starts)
 _tick = [0]
 LIE_FRAMES = (8, 21)     # goalkeeper_body_block_2: going down from here, lying flat on his side by here (held)
+SCOOP_FROM = 8           # goalkeeper_scoop: a throw-in's ball picked up - from here (standing, about to bend)...
+SCOOP_FOR = 1.0          # ...for this long (the ball's in his hands at its frame 22, at his chest by about 38)
+THROW_CHEST = 11         # throw_in: the ball held at his chest, standing...
+THROW_HOLD = 35          # ...and up behind his head, standing (12 frames before it's thrown)
 SNAP = os.environ.get("FM_MX_SNAP") == "1"     # (testing: report his body snapping from one pose to another)
 SNAP_M = 0.3
 DBG = os.environ.get("FM_MX_DBG")       # (testing: one man's every frame, by his seed)

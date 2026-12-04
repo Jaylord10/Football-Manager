@@ -737,6 +737,18 @@ ACTIONS = {
                 (0.25, {"arm_r": 90, "arm_l": 90, "across_r": 10, "across_l": 10, "elbow_r": 10, "elbow_l": 10, "out_r": 5, "out_l": 5, "abs": 1,
                         "lean": 18, "hip_l": 20, "knee_l": 18, "knee_r": 12}),
                 (0.70, N)],
+    # (4 Dec, Jay: "he should at least pick the ball up while there's a delay... holding the ball behind his head")
+    # Waiting to take a throw-in: picks the ball up, then holds it up behind his head while he looks for a man.
+    # (t = seconds since he got to the ball; the 3D view holds t at 1.95 while he waits.)
+    "throwhold": [(0.00, N),
+                  (0.45, {"lean": 48, "hip_l": 25, "hip_r": 25, "knee_l": 45, "knee_r": 45, "arm_r": 70, "arm_l": 70,
+                          "across_r": 20, "across_l": 20, "elbow_r": 20, "elbow_l": 20, "abs": 1}),
+                  (0.95, {"arm_r": 0, "arm_l": 0, "across_r": 30, "across_l": 30, "elbow_r": 80, "elbow_l": 80,
+                          "out_r": -10, "out_l": -10, "abs": 1}),
+                  (1.45, {"arm_r": 150, "arm_l": 150, "across_r": 0, "across_l": 0, "elbow_r": 110, "elbow_l": 110,
+                          "out_r": 18, "out_l": 18, "abs": 1, "lean": -5, "nod": -4}),
+                  (2.10, {"arm_r": 150, "arm_l": 150, "across_r": 0, "across_l": 0, "elbow_r": 110, "elbow_l": 110,
+                          "out_r": 18, "out_l": 18, "abs": 1, "lean": -5, "nod": -4})],
     # An assistant referee's flag straight up (offside); the referee's arm up for an indirect free kick.
     "flag": [(-0.3, N), (0.0, {"arm_r": 170, "out_r": 0, "elbow_r": 0, "abs": 1}), (2.5, {"arm_r": 170, "out_r": 0, "abs": 1}),
              (2.9, N)],

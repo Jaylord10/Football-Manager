@@ -1217,9 +1217,16 @@ class Viewer(ShowBase):
                 kind, t = "protest", 0.5
             if kind == "despair" and sp > 30:                               # (not while he's still running hard)
                 kind = None
+            th = self._throw_hold(i, fr, k)                                 # (4 Dec: waiting to take a throw-in -
+            if kind is None and th is not None:                             #  ball picked up, held up behind his
+                kind, t = "throwhold", min(th, 1.95)                        #  head, looking up and down the line)
+                fx, fy = self._throw_look(i, fr, th, fx, fy)
+                wy = self._throw_spot(wy, -1.6 + min(0.4, max(0.0, th - 0.6)))   # (a step back off the line)
+            elif kind == "throwin" and th is not None:
+                p.mx_var = "held"                                           # (...and thrown from there)
             if kind == "throwin":                                           # (facing the way he throws it)
                 fx, fy = self._throw_dir(i, k, t, fx, fy)
-                wy = self._throw_spot(wy, t)                                # (feet on or behind the line)
+                wy = self._throw_spot(wy, t if th is None else max(t, -1.2))  # (feet on or behind the line)
             p.update(wx, wy, fx, -fy, sp, dt, act, vel=vel, ball=(rbx, rby))
             dv = fr["p"][i][7] if len(fr["p"][i]) > 7 else ""
             if dv == "preparing" and getattr(p, "keeper", False) and self._saves_soon(i, k):
@@ -1657,7 +1664,9 @@ def _viewer_ball(self, fr, dt):
         p = self.players[r[1]]
         kind, t = self.events.action(r[1], fr.get("k", 0))
         px, py = p.root.getX(), p.root.getY()
-        if kind == "throwin" and t >= -1.5 and _m.hypot(px - bx, py - by) < 2.5:
+        th = self._throw_hold(r[1], fr, fr.get("k", 0))
+        if (kind == "throwin" and (t >= -1.5 or th is not None) or kind is None and th is not None
+                and th >= THROW_IN_HANDS) and _m.hypot(px - bx, py - by) < 2.5:
             bx, by, bz = p.hands()                                          # (between his hands, wherever they are)
             mode = ("throw", r[1])
     # Thrown: the engine rolls a throw-in along the grass from his feet, so here it flies - out of his hands over
@@ -2401,6 +2410,50 @@ def _viewer_throw_dir(self, i, k, t, fx, fy):
     return (dx / d, dy / d) if d > 1e-3 else (fx, fy)
 
 
+THROW_AT_BALL = 1.2      # m: the thrower this close to the ball has got to it (and picks it up)
+THROW_IN_HANDS = 0.5     # s: ...and has it in his hands this long after (mixamo.py: the keeper's scoop)
+THROW_LOOK = 38.0        # degrees: holding it, he looks this far up and down the line...
+THROW_LOOK_EVERY = 4.2   # ...one way and back in this long (s)
+
+
+def _viewer_throw_hold(self, i, fr, k):
+    """(4 Dec, Jay: "the player stands there with the ball at his feet... he should at least pick the ball up while
+    there's a delay and be looking up and down the line before he actually throws" - "holding the ball behind his
+    head")  Seconds since the thrower got to the ball, or None (not the thrower, or not there yet).  Worked out
+    from the recording, back to when he got there, once per throw-in."""
+    r = fr.get("r")
+    if not r or r[0] != "throw_in" or r[1] != i:
+        return None
+    F = self.m["frames"]
+    P, b = fr["p"][i], fr["b"]
+    if math.hypot(P[0] - b[0], P[1] - b[1]) / 10.0 > THROW_AT_BALL:
+        return None
+    key = (i, round(b[0]), round(b[1]))
+    memo = self.__dict__.setdefault("_th_at", {})
+    if key not in memo or memo[key] > k:
+        j = k
+        while j > 0:
+            f = F[j - 1]
+            r2 = f.get("r")
+            if not r2 or r2[0] != "throw_in" or r2[1] != i:
+                break
+            q, b2 = f["p"][i], f["b"]
+            if math.hypot(q[0] - b2[0], q[1] - b2[1]) / 10.0 > THROW_AT_BALL:
+                break
+            j -= 1
+        memo[key] = j
+    return (k - memo[key]) / 30.0
+
+
+def _viewer_throw_look(self, i, fr, th, fx, fy):
+    """Holding the ball up, waiting to throw it: he faces the pitch and looks up and down the line for a man
+    (engine directions)."""
+    into = 1.0 if fr["b"][1] < 350 else -1.0                                # (the ball's on the top line: the pitch
+    s = max(0.0, th - 1.6)                                                  #  is down the screen, and v.v.)
+    a = math.radians(THROW_LOOK * math.sin(2 * math.pi * s / THROW_LOOK_EVERY) * (1 if i % 2 else -1))
+    return (-math.sin(a) * into, math.cos(a) * into)
+
+
 def _viewer_throw_spot(self, wy, t):
     """A throw-in: the engine has the thrower's middle exactly on the touchline (the line is painted just inside
     the pitch's edge), so with his step forward in the throw his front foot landed on the grass.  The laws
@@ -2820,6 +2873,8 @@ Viewer._walk_offs = _viewer_walk_offs
 Viewer._scan = _viewer_scan
 Viewer._dragback = _viewer_dragback
 Viewer._throw_spot = _viewer_throw_spot
+Viewer._throw_hold = _viewer_throw_hold
+Viewer._throw_look = _viewer_throw_look
 Viewer.THROW_BACK = 0.35           # m: the thrower's middle this far outside the pitch while he throws
 Viewer._left_foot = _viewer_left_foot
 Viewer._ball_boy = _viewer_ball_boy
