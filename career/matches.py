@@ -198,6 +198,7 @@ def _view_env(career, home_id):
     and the home club (the light and the weather: broadcast3d/live.py weather_flags)."""
     from career import calendar as cal
     os.environ["FM_MATCH_VIEW"] = career.get("match_view", "3d")
+    os.environ["FM_HIGHLIGHTS"] = career.get("highlights", "full")   # (full / extended / key - H in a match)
     os.environ["FM_DECIDE"] = career.get("decide", "scoreboard")      # (the new decisions, or "old" - B in a match)
     os.environ["FM_COMMENTARY"] = "1" if career.get("commentary", True) else "0"   # (K in a match)
     os.environ["FM_CROWD"] = "1" if career.get("crowd", True) else "0"             # (A in a match)
@@ -257,6 +258,7 @@ def watch(career, home, away, matchday):
     engine = me.MatchEngine(career=True)
     engine.run()
     career["match_view"] = engine.view_wanted                        # (remembered for next time)
+    career["highlights"] = engine.highlights.mode                    # (and how you watched it - 4 Dec)
     career["decide"] = engine.decide_wanted
     career["commentary"] = engine.commentary_wanted
     career["crowd"] = engine.crowd_wanted
@@ -293,6 +295,7 @@ def watch_friendly(career, f):
     engine = me.MatchEngine(career=True)
     engine.run()
     career["match_view"] = engine.view_wanted                        # (remembered for next time)
+    career["highlights"] = engine.highlights.mode                    # (and how you watched it - 4 Dec)
     career["decide"] = engine.decide_wanted
     career["commentary"] = engine.commentary_wanted
     career["crowd"] = engine.crowd_wanted
@@ -333,6 +336,7 @@ def watch_playoff(career, m):
     engine = me.MatchEngine(career=True)
     engine.run()
     career["match_view"] = engine.view_wanted                        # (remembered for next time)
+    career["highlights"] = engine.highlights.mode                    # (and how you watched it - 4 Dec)
     career["decide"] = engine.decide_wanted
     career["commentary"] = engine.commentary_wanted
     career["crowd"] = engine.crowd_wanted
@@ -377,6 +381,7 @@ def watch_cup(career, m):
     engine = me.MatchEngine(career=True)
     engine.run()
     career["match_view"] = engine.view_wanted                        # (remembered for next time)
+    career["highlights"] = engine.highlights.mode                    # (and how you watched it - 4 Dec)
     career["decide"] = engine.decide_wanted
     career["commentary"] = engine.commentary_wanted
     career["crowd"] = engine.crowd_wanted

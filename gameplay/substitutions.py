@@ -230,7 +230,7 @@ class Substitutions:
         if done:
             e = self.engine
             self.messages[tid] = {"text": "SUB   " + "     |     ".join(done), "team": tid,
-                                  "until": e.time_elapsed + 5.0 * getattr(e, "match_speed", 1)}
+                                  "until": e.time_elapsed + 5.0 * getattr(e, "match_speed", 1), "at": e.time_elapsed}
         if done and not half_time:
             hold = now + SUB_HOLD + SUB_HOLD_EXTRA * (len(done) - 1)
             ball.sub_hold_until = max(getattr(ball, "sub_hold_until", 0.0), hold)
@@ -338,7 +338,7 @@ class Substitutions:
                 self.ask = player
                 self.messages[f"inj{tid}"] = {"text": f"INJURY   {player.name} has to come off", "team": tid,
                                               "kind": "injury",
-                                              "until": e.time_elapsed + 5.0 * getattr(e, "match_speed", 1)}
+                                              "until": e.time_elapsed + 5.0 * getattr(e, "match_speed", 1), "at": e.time_elapsed}
                 return
             bench_id = self._injury_replacement(tid, player)
             err = "no replacement" if bench_id is None else None
@@ -351,7 +351,7 @@ class Substitutions:
             text = f"INJURY   {player.name} has to come off" if err is None else \
                 f"INJURY   {player.name} - no changes left, he limps on"
         self.messages[f"inj{tid}"] = {"text": text, "team": tid, "kind": "injury",
-                                      "until": e.time_elapsed + 5.0 * getattr(e, "match_speed", 1)}
+                                      "until": e.time_elapsed + 5.0 * getattr(e, "match_speed", 1), "at": e.time_elapsed}
 
     def _injury_replacement(self, tid, player):
         """Like for like if possible, otherwise the best man for the position (a keeper for a keeper)."""

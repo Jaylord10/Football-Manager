@@ -288,6 +288,23 @@ class Live3D:
         except Exception:
             self._give_up("the 3D view stopped (sending)")
 
+    def push_frame(self, fr, engine):
+        """(4 Dec: highlights - gameplay/highlights.py) A frame played a little while ago, sent as it's shown: the
+        same as push() otherwise.  fr["cut"]: the first frame after a quiet spell (the picture jumps on)."""
+        if self.failed:
+            return
+        self.frames.append((fr["s"][0], fr["s"][1], fr["t"], fr["st"]))
+        self.recent.append((len(self.frames) - 1, [(p[0], p[1], p[6]) for p in fr["p"]], fr["b"][:2], fr["o"]))
+        try:
+            names = [p.name for p in engine.team0 + engine.team1]
+            if names != self._names:
+                self._names = names
+                self.names = names
+                self.conn.send(("names", names_from_engine(engine)))
+            self.conn.send(("frame", fr))
+        except Exception:
+            self._give_up("the 3D view stopped (sending)")
+
     def ready(self):
         if self.failed:
             return False
@@ -654,6 +671,9 @@ def _draw_loop(conn, buf, w, h, meta):
                 fr["k"] = len(F)
                 F.append(fr)
                 d.note(F, len(F) - 1)
+                if fr.get("cut"):                               # (4 Dec, highlights: the next chance - the
+                    d.t = max(d.t, float(len(F) - 1))           #  picture cuts straight to it, the camera
+                    v._rp_snap = 12                             #  with it, no pan across from the last one)
                 got = True
         if not F:
             continue

@@ -171,6 +171,12 @@ class MatchEngine:
         self.live3d = None
         self.view3d = False
         self.view_wanted = os.environ.get("FM_MATCH_VIEW", "2d")   # (what you chose: kept for the next match)
+        # (4 Dec) Highlights (gameplay/highlights.py): the full match, extended highlights or key moments - H
+        # changes it, kept for the next match like the view.  self._view: the moment the picture shows, when
+        # it's behind the engine (None: the engine's own moment, as always).
+        from gameplay import highlights as highlights_mod
+        self.highlights = highlights_mod.Highlights(os.environ.get("FM_HIGHLIGHTS", "full"))
+        self._view = None
         # (27 Nov: the decision scoreboard - ai/scoreboard.py - or the old checklist as a backup; B switches, kept for
         #  the next match like the view)
         import ai.scoreboard as scoreboard
@@ -543,7 +549,8 @@ class MatchEngine:
                 self.crowd.tick(self)
             if self._prematch_on():
                 self.prematch.update(self)
-            if self.subs.ask is not None and self.sub_panel is None:
+            hl_behind = self.highlights.behind()            # (highlights: the picture's not there yet)
+            if self.subs.ask is not None and self.sub_panel is None and not hl_behind:
                 # One of your players is injured: stop and let you choose his replacement
                 from rendering.sub_panel import SubPanel
                 hurt, self.subs.ask = self.subs.ask, None
@@ -557,7 +564,7 @@ class MatchEngine:
                 self.sub_panel.draw(self.window, self)
                 pygame.display.flip()
                 continue
-            if self.ht_panel is not None:                   # half-time: the match waits for your talk
+            if self.ht_panel is not None and not hl_behind:  # half-time: the match waits for your talk
                 self._render(flip=False)
                 self.ht_panel.draw(self.window, self)
                 pygame.display.flip()
@@ -575,6 +582,11 @@ class MatchEngine:
                 # waits for it
                 self._render()
                 continue
+            if self.highlights.engaged(self):               # (highlights: the match played a little ahead,
+                self.highlights.frame(self, delta_time)     #  the picture following - gameplay/highlights.py)
+                self._render()
+                continue
+            self._view = None
             # The football always runs in fixed 1/60 s steps (exactly like
             # sim.py); watching at 8x just plays 8 steps per drawn frame.
             # (Half-time / full-time screens stay at normal speed.)
@@ -674,6 +686,8 @@ class MatchEngine:
                     self.live3d.camera()                 # (the TV camera, or close to the ball)
                     self.camera3d = (self.camera3d + 1) % 2
                     continue
+                if event.key == pygame.K_h:                  # (4 Dec: full match / extended / key moments)
+                    self.highlights.cycle(self)
                 if event.key == pygame.K_v and self.career:
                     # 2D <-> 3D (the 3D view starts the first time it's asked for)
                     if self.live3d is None or self.live3d.failed:
@@ -1411,15 +1425,25 @@ class MatchEngine:
         self.screen.blit(txt, (box.x + 20, box.y + 6))
 
     def _render(self, flip=True):
-        score3d = self._draw_3d()
+        view = self._view                         # (highlights: the moment the picture shows - gameplay/highlights.py)
+        quiet = view is not None and self.highlights.quiet
+        score3d = self._draw_3d() if not quiet else None
         now = self._shown_t                       # (the banners: at the moment the picture shows)
+        if view is not None:
+            players, ball = view.view(self)
+            if score3d is None:
+                self._shown_t = now = view.t
+        else:
+            players, ball = self.team0 + self.team1, self.ball
         if score3d is None and self._prematch_on():
             self.prematch.draw(self.screen, self)            # (2D: the build-up instead of the pitch)
             score3d = list(self.score)
-        if score3d is None:
+        if quiet:
+            self._draw_quiet(view)
+        elif score3d is None:
             self.pitch_renderer.draw_pitch(self.screen)
 
-            if self.offside_system.offside_detected:
+            if self.offside_system.offside_detected and view is None:
                 self.offside_system.draw_offside_line(
                     self.screen,
                     self.offside_system.offside_line_x,
@@ -1427,9 +1451,9 @@ class MatchEngine:
                 )
 
             self.object_renderer.draw_players(
-                self.screen, self.team0 + self.team1, self.ui_renderer.normal_font
+                self.screen, players, self.ui_renderer.normal_font
             )
-            self.object_renderer.draw_ball(self.screen, self.ball)
+            self.object_renderer.draw_ball(self.screen, ball)
             self._draw_overlay()
             if self.time_elapsed < getattr(self, "_fail_note_until", -1.0):     # (the 3D view's stopped)
                 t = self.ui_renderer.med_font.render(getattr(self, "_fail_note_text", None) or
@@ -1440,19 +1464,22 @@ class MatchEngine:
                 self.screen.blit(t, t.get_rect(center=box.center))
 
         match_info = self._build_match_info()
+        if view is not None and score3d is None:          # (the clock and score of the moment shown)
+            match_info["game_minute"] = view.minute
         self.ui_renderer.draw_ui(
-            self.window, score3d if score3d is not None else self.score, self.time_elapsed, self.ball, match_info
+            self.window, score3d if score3d is not None else (view.score if view is not None else self.score),
+            view.t if view is not None else self.time_elapsed, ball, match_info
         )
         if match_info.get("rl_agent"):
             self.ui_renderer._draw_rl_panel(self.screen, match_info)
 
-        if self.offside_system.offside_detected:
+        if self.offside_system.offside_detected and view is None:
             self.ui_renderer.draw_offside_message(self.screen)
 
         # Foul + card display
-        if now < self._foul_display_until and now >= getattr(self, "_foul_display_at", 0.0):
+        if now < self._foul_display_until and now >= getattr(self, "_foul_display_at", 0.0) and not quiet:
             self.ui_renderer.draw_foul_message(self.screen)
-        if self._card_display and now < self._card_display["until"] and score3d is None and \
+        if self._card_display and now < self._card_display["until"] and score3d is None and not quiet and \
                 now >= self._card_display.get("at", 0.0):
             self.ui_renderer.draw_card_flash(
                 self.screen,
@@ -1460,7 +1487,8 @@ class MatchEngine:
                 self._card_display["name"]
             )
 
-        boards = [m for m in self.subs.messages.values() if now < m["until"]] if score3d is None else []
+        boards = [m for m in self.subs.messages.values() if m.get("at", -1.0) <= now < m["until"]] \
+            if score3d is None and not quiet else []      # (highlights: not before the moment shown, nor between chances)
         # (in 3D the TV caption says who's on and off, when the picture gets there)
         for i, msg in enumerate(boards):
             self.ui_renderer.draw_sub_flash(self.screen, msg["text"], msg["team"], row=i,
@@ -1476,6 +1504,13 @@ class MatchEngine:
                 stats=self.stats.as_dict([round(100 * f / total) for f in self.possession_frames])
             )
 
+        if time.time() < self.highlights.note_until:
+            msg = "Watching: " + self.highlights.label() + "  - H to change (Full / Extended / Key)"
+            surf = self.ui_renderer.normal_font.render(msg, True, (255, 255, 255))
+            box = pygame.Surface((surf.get_width() + 16, surf.get_height() + 10), pygame.SRCALPHA)
+            box.fill((0, 0, 0, 170))
+            box.blit(surf, (8, 5))
+            self.screen.blit(box, ((self.screen.get_width() - box.get_width()) // 2, FIELD_MARGIN + 80))
         if time.time() < self.crowd_note_until:
             msg = ("Crowd: ON" if self.crowd_wanted else "Crowd: OFF") + "  - A to switch"
             surf = self.ui_renderer.normal_font.render(msg, True, (255, 255, 255))
@@ -1501,6 +1536,26 @@ class MatchEngine:
 
         if flip:
             pygame.display.flip()
+
+    def _draw_quiet(self, view):
+        """Highlights, between the chances: the clock ticking over and the score, on the pitch (dimmed)."""
+        self.pitch_renderer.draw_pitch(self.screen)
+        veil = pygame.Surface(self.screen.get_size(), pygame.SRCALPHA)
+        veil.fill((8, 14, 10, 205))
+        self.screen.blit(veil, (0, 0))
+        if not hasattr(self, "_quiet_fonts"):
+            self._quiet_fonts = (pygame.font.SysFont("Arial", 96, bold=True), pygame.font.SysFont("Arial", 40, bold=True),
+                                 pygame.font.SysFont("Arial", 20))
+        big, mid, small = self._quiet_fonts
+        cx, cy = self.screen.get_width() // 2, self.screen.get_height() // 2
+        names = (self._team_name(0), self._team_name(1))
+        lines = [(big, f"{view.minute}'", (255, 255, 255), -70),
+                 (mid, f"{names[0]}  {view.score[0]} - {view.score[1]}  {names[1]}", (235, 235, 235), 20),
+                 (small, self.highlights.label() + "  -  on to the next chance   (H: Full / Extended / Key)",
+                  (170, 190, 175), 80)]
+        for font, text, colour, dy in lines:
+            s = font.render(text, True, colour)
+            self.screen.blit(s, s.get_rect(center=(cx, cy + dy)))
 
     def _extra_line(self):
         """The line under the score on the extra-time / full-time screens (knockout ties)."""
@@ -1534,10 +1589,12 @@ class MatchEngine:
     def _render_paused(self):
         if self._draw_3d() is None:
             self.pitch_renderer.draw_pitch(self.screen)
+            players, ball = (self._view.view(self) if self._view is not None
+                             else (self.team0 + self.team1, self.ball))
             self.object_renderer.draw_players(
-                self.screen, self.team0 + self.team1, self.ui_renderer.normal_font
+                self.screen, players, self.ui_renderer.normal_font
             )
-            self.object_renderer.draw_ball(self.screen, self.ball)
+            self.object_renderer.draw_ball(self.screen, ball)
         if getattr(self, "overlay_mode", "off") != "off":
             # Studying the overlay: no dark veil, just a small banner
             self._draw_overlay()
