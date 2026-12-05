@@ -673,7 +673,8 @@ def _draw_loop(conn, buf, w, h, meta):
                 d.note(F, len(F) - 1)
                 if fr.get("cut"):                               # (4 Dec, highlights: the next chance - the
                     d.t = max(d.t, float(len(F) - 1))           #  picture cuts straight to it, the camera
-                    v._rp_snap = 12                             #  with it, no pan across from the last one)
+                    v._rp_snap = 12                             #  with it, no pan across from the last one -
+                    v.cut()                                     #  and everyone where he is now: 5 Dec)
                 got = True
         if not F:
             continue

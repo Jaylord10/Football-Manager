@@ -1077,6 +1077,9 @@ class Viewer(ShowBase):
 
     def show(self, fr, dt):
         k = fr.get("k", 0)
+        if fr.get("cut") and k != getattr(self, "_cut_k", None):           # (highlights: a cut - _viewer_cut)
+            self._cut_k = k
+            self.cut()
         rbx, rby = to_world(fr["b"][0], fr["b"][1])
         prev = getattr(self, "_prev_pos", {})
         cel = fr.get("c")                                                   # (a goal celebration: who scored)
@@ -2083,6 +2086,16 @@ def _viewer_smother(self, i, p, t, k):
     p.root.setHpr(p.h, 0, p.roll * p.roll_side)
 
 
+def _viewer_cut(self):
+    """(5 Dec, Jay: "if the previous one was a goal, the next highlight starts with them in the corner running to
+    catch up with play") Highlights have cut to the next chance (gameplay/highlights.py): nothing carries over from
+    the last one - the players mobbing the scorer, the officials' run - everyone's where the new moment has him."""
+    self._gp = {}
+    self._cel_t = 0.0
+    self._prev_pos = {}
+    self._cut_officials = True
+
+
 def _viewer_gather(self, i, fr, cel, wx, wy, dt):
     """After a goal the engine walks everyone back for the kick-off; on TV the scorer's team-mates run to him
     first and mob him.  For a team-mate within 35 m, a second into the celebration: he runs (up to 7 m/s) to a
@@ -2722,6 +2735,8 @@ def _viewer_officiate(self, fr, dt, bx, by):
     if not self.officials:
         return
     import math as _m
+    cut = getattr(self, "_cut_officials", False)        # (once, the first picture after a cut - _viewer_cut)
+    self._cut_officials = False
     P = fr["p"]
     # which team defends the left end: the one whose keeper is there
     k0 = to_world(P[0][0], P[0][1])[0] if P else -1
@@ -2782,6 +2797,8 @@ def _viewer_officiate(self, fr, dt, bx, by):
         if fr.get("c"):                                                      # (a goal: back to the halfway line)
             tx = 0.0 if o["role"] != "ref" else -6.0
             ty = ty if o["role"] != "ref" else 4.0
+        if cut:                                                             # (highlights: the picture's cut to a
+            x, y, o["vel"] = tx, ty, [0.0, 0.0]                              #  new chance - they're already there)
         # move like a person: speed up / slow down, no faster than a sprint
         want = [(tx - x) * 0.9, (ty - y) * 0.9]
         sp = _m.hypot(*want)
@@ -2928,6 +2945,7 @@ Viewer._walk_offs = _viewer_walk_offs
 Viewer._scan = _viewer_scan
 Viewer._dragback = _viewer_dragback
 Viewer._throw_spot = _viewer_throw_spot
+Viewer.cut = _viewer_cut
 Viewer._moved = _viewer_moved
 Viewer._throw_hold = _viewer_throw_hold
 Viewer._throw_look = _viewer_throw_look
