@@ -24,11 +24,12 @@ meant to match what's deployed on his PC.** Work happens on branches.
 ## Must-pass checks before reporting any change
 
 1. **Match engine replay is unchanged** (unless the change is meant to touch the engine):
-   `python dev/replay.py . 1 60` must end with `hash 95014d02207401719f040cb32d1d2a81` (since 4 Dec: the teams change ends at half time - the first half is
+   `python dev/replay.py . 1 60` must end with `hash 17b821e31e05c31937c29e0469b9314e` (since 5 Dec: a ball taken in the air drops off his chest /
+   head to his feet, can come off him, and is headed above 1.7 m - `gameplay/ball_control.py`; 4 Dec: the teams change ends at half time - the first half is
    frame-for-frame as before unless the away side kicks off; before that 3 Dec: dribbling speed; 29 Nov: positioning from Jay's moments P1-P8; crosses and
    passes blocked at real rates, interceptions that come off the man - `gameplay/blocks.py`; a change meant to alter
    play changes it - then update this line). With the old checklist (`FM_DECIDE=old python dev/replay.py . 1 60`) it's
-   `e4bf0ad3a4bdda9796a7aec0ca7c61dd`.
+   `b1c27eed4606275f9638612070d9808f`.
    Ends: `core/ends.py` says which way each team attacks (the home side right in the first half, left in the
    second) - never write "team 0 attacks right" into new code; ask `ends.attacks_right(team)` / `ends.goal_x(team)`
    or work in the team frame (`ai/team_shape.to_frame`). `FM_MIRROR=1` runs `dev/scenarios.py` and

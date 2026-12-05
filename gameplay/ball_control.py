@@ -12,6 +12,124 @@ import core.ends as _ends
 
 
 # =============================================================================
+# A BALL TAKEN IN THE AIR  (5 Dec, Jay: "When players control a pass from the air with their chest do you think
+# it's controlled too instantly?")
+# =============================================================================
+# It was: whatever height it came to him at (up to 2.5 m), the ball was put on the grass at his feet that instant,
+# and he could play it as soon as a pass along the ground.  Now:
+#  - off his thigh / chest / head it drops to his feet (core/game_objects.py lets an owned ball fall), and he can't
+#    play it until it's down (ai/carrier.py) - from chest height (~1.3 m) that's half a second (s = 1/2 g t^2);
+#  - a ball in the air is harder to control: real Premier League receivers lose a completed high ball straight
+#    away (a "miscontrol") 10-13% of the time, a low (off-the-ground) one 3-6%, a ball along the ground under 2%
+#    (StatsBomb open data, 120 matches of 2015/16: dev/aerial_real.py);
+#  - above HEAD_FROM he heads it - down to his own feet, or (with a man on him) on to a mate / clear / at goal
+#    (gameplay/aerial.py) - he used to "chest" anything up to 2.5 m.  The same matches: 12-16% of completed high
+#    balls, the man it reached headed it on.
+KNEE_Z     = 0.5            # m: above this he's taken it on his thigh / chest / head and it drops to his feet
+VOLLEY_MAX = 1.0            # m: above this he can't play it on first time with his foot
+HEAD_FROM  = 1.7            # m: above this he heads it (gameplay/aerial.py CHEST_MAX)
+POP_VZ     = {"thigh": (0.3, 0.8), "chest": (0.2, 0.9), "head": (-1.2, -0.4)}   # m/s up off him as he takes it
+                            #  (a cushioned chest lifts it a touch; a header is nodded down)
+MIS_AIR    = (0.20, 0.04)   # chance it comes off him (worst, best Control - a header: Control and Heading)...
+MIS_EASY   = 14.0           # ...more for a ball arriving faster than this (m/s, relative to him, up/down too)...
+MIS_FAST   = 0.008          # ...by this per m/s.  (Control 5: ~17%, 12: ~11%, 18: ~6%; over our test matches 13%
+                            #  of the balls taken in the air, about 11% of all high balls that reached their man -
+                            #  real: 10-13%)
+MIS_PRESS  = 1.3            # ...x this with a man on him (within MIS_NEAR m)
+MIS_NEAR   = 2.5
+MIS_OFF    = (2.5, 6.0)     # m/s: it comes off him at this speed...
+MIS_LIFT   = (0.5, 2.5)     # ...popping up this much (m/s)
+MIS_BACK   = 0.5            # ...back off his body the way it came (+/- 60 deg) - otherwise knocked on too far
+                            #  (+/- 45 deg)
+MIS_AT     = 0.3            # m from him: where it comes off his body
+HEAD_PRESS = 2.0            # m: a man this close as it comes: he heads it on / clear instead of down to his feet
+
+from collections import Counter
+AIR = Counter()             # (counts, for dev/aerial_engine.py)
+AIR_LOG = []                # (each ball taken in the air: kind, his Control, how fast it came, a man on him?)
+
+
+def _air_kind(z_m):
+    return "head" if z_m > HEAD_FROM else "chest" if z_m > VOLLEY_MAX else "thigh"
+
+
+def _miscontrol(receiver, ball, opponents, now, kind):
+    """A ball he's taking in the air: does it come off him?  If so it's loose (popped up off him), and True."""
+    from core.stats import stat20
+    ctrl = stat20(receiver, "Control")
+    if kind == "head":
+        ctrl = 0.5 * (ctrl + stat20(receiver, "Heading"))
+    lo, hi = MIS_AIR
+    p = lo + (hi - lo) * (ctrl - 1.0) / 19.0
+    rel = Vector2(ball.vel - receiver.vel).length() / M_TO_PX
+    rel = math.hypot(rel, ball.vz / M_TO_PX)
+    p += MIS_FAST * max(0.0, rel - MIS_EASY)
+    pressed = any(o.role != "GK" and getattr(o, "is_active", True) and distance(o.pos, receiver.pos) < MIS_NEAR * M_TO_PX
+                  for o in opponents)
+    if pressed:
+        p *= MIS_PRESS
+    if len(AIR_LOG) < 5000:
+        AIR_LOG.append((kind, round(ctrl, 1), round(rel, 1), pressed, ball.intended_target is receiver))
+    if random.random() >= p:
+        return False
+    came = Vector2(ball.vel) if ball.vel.length_squared() > 1.0 else Vector2(receiver.facing or Vector2(1, 0))
+    came = came.normalize()
+    if random.random() < MIS_BACK:
+        d = (-came).rotate(random.uniform(-60.0, 60.0))
+    else:
+        d = came.rotate(random.uniform(-45.0, 45.0))
+    ball.owner = None
+    off = ball.pos - receiver.pos                               # (it comes off him where it meets him - his
+    if off.length() > MIS_AT * M_TO_PX:                         #  chest / head - not where we first let him
+        ball.pos = receiver.pos + off.normalize() * MIS_AT * M_TO_PX   # have it, up to a metre out: the ball's
+                                                                #  next frame or so of flight)
+    ball.vel = d * random.uniform(*MIS_OFF) * M_TO_PX
+    ball.vz = random.uniform(*MIS_LIFT) * M_TO_PX
+    ball.intended_target = None
+    ball.last_toucher = receiver
+    ball.last_toucher_team = receiver.team
+    ball.last_kick_time = now                                   # (a new ball: off him...)
+    ball._aerial_done = now                                     # (...not one to go up for)
+    ball._miscontrol = {"player": receiver, "time": now, "kind": kind}   # (for the 3D view)
+    receiver.has_ball = False
+    receiver._no_touch_until = now + 0.35
+    receiver._next_run_touch = now + 0.35
+    AIR["mis_" + kind] += 1
+    return True
+
+
+def settle_in_air(player, ball):
+    """He's taken it (in his stride, or a loose ball) above his knee: it drops to his feet."""
+    if ball.z > KNEE_Z * M_TO_PX:
+        ball.vz = random.uniform(*POP_VZ[_air_kind(ball.z / M_TO_PX)]) * M_TO_PX
+        ball._drop_for = player
+
+
+def _take_in_air(receiver, ball, opponents, teammates, now, mechanics, context):
+    """The ball's reached him above his knee.  Returns True (it's gone - off him, or headed on) / False (he's
+    got it, dropping to his feet) / None (it's not in the air: the normal first touch)."""
+    z = ball.z / M_TO_PX
+    if z <= KNEE_Z:
+        return None
+    kind = _air_kind(z)
+    AIR["in_air"] += 1
+    AIR[kind] += 1
+    if kind == "head":
+        near = min((distance(o.pos, receiver.pos) for o in opponents
+                    if o.role != "GK" and getattr(o, "is_active", True)), default=9e9)
+        if near < HEAD_PRESS * M_TO_PX:
+            # A man on him: no time to bring it down - he heads it on, clear, or at goal
+            import gameplay.aerial as aerial
+            ball._aerial_done = getattr(ball, "last_kick_time", None)
+            aerial._header(receiver, ball, now, teammates, opponents, True, True)
+            AIR["headed_on"] += 1
+            return True
+    if _miscontrol(receiver, ball, opponents, now, kind):
+        return True
+    return False
+
+
+# =============================================================================
 # MAIN ENTRY POINT: First Touch Handler
 # =============================================================================
 
@@ -19,15 +137,24 @@ def apply_first_touch(receiver, ball, opponents, teammates, current_time, mechan
     """
     Called when ball arrives at receiver.
     Can use pre-calculated context from preparation phase.
-    
-    Returns: True if first-time pass executed, False if controlled
+
+    Returns: True if first-time pass executed (or the ball's gone - off him, headed on), False if controlled
     """
-    
+
     # Use prepared context if available, otherwise analyze now
     if prepared_context:
         context = prepared_context
     else:
         context = analyze_receiving_context(receiver, ball, opponents, teammates)
+
+    # In the air: a header, or a ball that can come off him - and no first-time pass with his foot above VOLLEY_MAX
+    air = _take_in_air(receiver, ball, opponents, teammates, current_time, mechanics, context)
+    if air:
+        return True
+    if air is False and ball.z > VOLLEY_MAX * M_TO_PX:
+        touch_intent, touch_direction = choose_first_touch_intent(receiver, context, opponents)
+        execute_first_touch_with_physics(receiver, ball, touch_intent, touch_direction, current_time)
+        return False
 
     # Check if we have a planned action
     if 'planned_action' in context:
@@ -509,8 +636,14 @@ def execute_first_touch_with_physics(receiver, ball, intent, direction, current_
     
     # Apply physics
     ball.vel = touch_velocity
-    ball.z = 0
-    ball.vz = 0
+    z = ball.z / M_TO_PX
+    if z > KNEE_Z:
+        # (5 Dec) taken on his thigh / chest / head: it stays up there and drops to his feet (core/game_objects.py)
+        ball.vz = random.uniform(*POP_VZ[_air_kind(z)]) * M_TO_PX
+        ball._drop_for = receiver
+    else:
+        ball.z = 0
+        ball.vz = 0
     
     # Update receiver
     receiver.has_ball = True

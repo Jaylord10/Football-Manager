@@ -45,7 +45,14 @@ class Ball:
         
         # === LIVE BALL: Normal physics ===
         if self.owner:
-            self.z = 0; self.vz = 0
+            if self.z > 0 and getattr(self, "_drop_for", None) is self.owner:
+                # (5 Dec) taken on his thigh / chest / head (gameplay/ball_control.py): it drops to his feet
+                self.z += self.vz * delta_time
+                self.vz -= GRAVITY * delta_time
+                if self.z <= 0:
+                    self.z = 0; self.vz = 0; self._drop_for = None
+            else:
+                self.z = 0; self.vz = 0; self._drop_for = None
             if self.owner.facing.length_squared() > 0:
                 offset = self.owner.facing * (PLAYER_RADIUS + BALL_RADIUS + 2)
             else:

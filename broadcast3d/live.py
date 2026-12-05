@@ -42,7 +42,8 @@ def ricochet_mark(e, fr, seen):
     view's blocks (29 Nov).  seen: the times already marked."""
     b = e.ball
     everyone = e.team0 + e.team1
-    for key, kind in (("last_ricochet", None), ("_poke", "poke")):
+    for key, kind in (("last_ricochet", None), ("_poke", "poke"), ("_miscontrol", "mis")):   # (mis: off his chest,
+                                                                                            #  thigh, head - 5 Dec)
         rc = getattr(b, key, None)
         if rc and rc.get("time") not in seen and rc.get("player") in everyone:
             seen.add(rc["time"])

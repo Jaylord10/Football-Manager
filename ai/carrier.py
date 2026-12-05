@@ -1,3 +1,4 @@
+import math
 import random
 from pygame.math import Vector2
 from core.utils import distance, clamp
@@ -54,7 +55,9 @@ def make_ball_carrier_decision(carrier, team, opponents, ball, current_time, mec
         # A loose ball / their cross / a rebound in his own box with a man on
         # him: he doesn't control it - he hits it away first time (ai/clearance.py)
         import ai.clearance as clearance
-        if clearance.wants_first_time(carrier, ball, opponents):
+        import gameplay.ball_control as _bc
+        dropping = ball.owner is carrier and getattr(ball, "_drop_for", None) is carrier and ball.z > 0
+        if (not dropping or ball.z <= _bc.VOLLEY_MAX * M_TO_PX) and clearance.wants_first_time(carrier, ball, opponents):
             carrier._timing = {"spell": spell, "pending": None, "next": current_time + 1.0}
             kind, aim = clearance.plan(carrier, team, opponents, True)
             return mechanics.execute_clearance(carrier, ball, current_time, kind, aim,
@@ -67,6 +70,11 @@ def make_ball_carrier_decision(carrier, team, opponents, ball, current_time, mec
         picture = timing.has_picture(carrier, ball)
         st = {"spell": spell, "pending": None,
               "next": current_time + timing.first_decision(carrier, pressured, picture)}
+        if dropping:
+            # (5 Dec) off his thigh / chest / head: he can't play it till it's down at his feet (he can look up
+            # while it drops) - from chest height about half a second
+            g, z, vz = GRAVITY, ball.z, ball.vz
+            st["next"] = max(st["next"], current_time + (vz + math.sqrt(vz * vz + 2.0 * g * z)) / g)
         carrier._timing = st
         carrier._turn_to = None                # (core/kick_angle.py: nothing left over from last time)
         carrier._busy_until = st["next"]       # controlling it: not a take-on (gameplay/duels.py)

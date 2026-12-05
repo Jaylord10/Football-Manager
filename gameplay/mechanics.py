@@ -8,6 +8,7 @@ NOW INCLUDES: Two-phase first touch system (Prepare → Execute)
 from gameplay.passing import execute_pass, calculate_pass_elevation, count_defenders_in_lane
 from gameplay.shooting import execute_shot
 from gameplay.ball_control import apply_first_touch, execute_dribble
+import gameplay.ball_control as _bc
 from gameplay.defending import (
     handle_tackles,
     check_interceptions,
@@ -360,6 +361,7 @@ class GameMechanics:
                                 p_take = 1.0
                             if random.random() < p_take:
                                 ball.owner = player
+                                _bc.settle_in_air(player, ball)            # (off his thigh: it drops - 5 Dec)
                                 player.has_ball = True
                                 player.last_received_time = current_time
                                 ball.last_toucher = player
@@ -380,6 +382,7 @@ class GameMechanics:
 
                 # Simple pickup (no first touch needed for loose balls)
                 ball.owner = player
+                _bc.settle_in_air(player, ball)                            # (off his thigh: it drops - 5 Dec)
                 player.has_ball = True
                 player.last_received_time = current_time
                 ball.last_toucher = player

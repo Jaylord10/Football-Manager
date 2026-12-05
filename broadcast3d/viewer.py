@@ -1681,7 +1681,11 @@ def _viewer_ball(self, fr, dt):
                 dist = d0 + (dist - d0) * u
                 lat = s0 * sd + (lat - s0 * sd) * u
         px, py = p.root.getX(), p.root.getY()
-        bx, by, bz = px + fx * dist + fy * lat, py + fy * dist - fx * lat, BALL_R
+        up = max(0.0, fr["b"][2] / 10.0)                                    # (5 Dec: off his chest / thigh / head,
+        if up > 0.05 and not getattr(p, "keeper", False):                   #  dropping to his feet: up there, just
+            u = min(1.0, up / 0.6)                                          #  in front of him)
+            dist, lat = dist + (0.26 - dist) * u, lat * (1.0 - u)
+        bx, by, bz = px + fx * dist + fy * lat, py + fy * dist - fx * lat, BALL_R + up
         if getattr(p, "keeper", False) and fr.get("gf") != o:               # (a keeper: in his hands - not a
                                                                             #  back-pass, that's at his feet)
             bx, by, bz = p.hand() if (kind == "gkthrow" and t > -0.45) else p.hands()
@@ -3197,6 +3201,16 @@ def _dink(F, k, i, v, keepers):
     return "dink" if dx * (gx - F[k]["b"][0]) > 0 else None
 
 
+def _air_touch(F, k, i, ev, z):
+    """(5 Dec) A ball taken in the air - on his head above HEAD_FROM m (gameplay/ball_control.py), his chest, his
+    thigh.  It used to be a header from 1.3 m: now the engine heads it only from 1.7 m (and the ball stays up and
+    drops off him, so the height's right)."""
+    return _head_kind(F, k, i, ev) if z > HEAD_FROM else "chest" if z > 1.0 else "thigh"
+
+
+HEAD_FROM = 1.7          # m (gameplay/ball_control.py)
+
+
 def _head_kind(F, k, i, ev):
     """A header - glanced on behind him (a flick-on) or met properly; and the nearest opponent within 2 m goes
     up with him."""
@@ -3277,7 +3291,8 @@ def find_events(F, keepers=(0, 11), ev=None, lo=0):
         if rc and 0 <= rc[1] < len(F[k]["p"]):                              # (29 Nov: a ball off a man - a block,
             j = rc[1]                                                       #  a glance, a toe-poke - not a kick)
             z = F[k]["b"][2] / 10.0
-            ev.add(j, k, "poke" if rc[0] == "poke" else "bodyblock" if z > BODY_BLOCK_Z else "legblock")
+            ev.add(j, k, _air_touch(F, k, j, ev, z) if rc[0] == "mis" else  # (5 Dec: a ball he tried to take in
+                   "poke" if rc[0] == "poke" else "bodyblock" if z > BODY_BLOCK_Z else "legblock")   # the air: off him)
             bx, by = F[k]["b"][0], F[k]["b"][1]
             for k2 in range(k - 1, max(0, k - 15), -1):                     # (the man who struck it, if it hit the
                 o2 = F[k2]["o"]                                             #  man right in front of him: a flinch)
@@ -3320,8 +3335,8 @@ def find_events(F, keepers=(0, 11), ev=None, lo=0):
                 ev.add(b, k, "catch")                                       # (a keeper gathers a rolling ball:
                 ev.var[(b, k)] = "scoop"                                    #  scoops it up)
             else:
-                ev.add(b, k, _head_kind(F, k, b, ev) if z > 1.3 else "chest" if z > 1.0 else "thigh" if z > 0.45
-                       else _touch_kind(F, k, b, keepers))                  # (the first touch)
+                ev.add(b, k, _air_touch(F, k, b, ev, z) if z > 0.45 else _touch_kind(F, k, b, keepers))   # (the first
+                                                                            #  touch)
         elif a >= 0 and b >= 0 and a != b:
             if (a < 11) != (b < 11) and b in keepers:
                 ev.add(b, k, "smother")                                     # (the keeper takes it off his toe)
