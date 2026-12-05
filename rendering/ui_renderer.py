@@ -93,7 +93,7 @@ class UIRenderer:
         surface.blit(red_surf,  (sx + score_surf.get_width() + 8, 10))
 
         # Keys reminder (right)
-        keys_text = "SPACE pause  +/- speed" + ("  D overlay" if not mi.get("view3d") else "") \
+        keys_text = "SPACE pause  +/- speed  H highlights" + ("  D overlay" if not mi.get("view3d") else "") \
             + ("  S subs & tactics" if mi.get("can_sub") else "") \
             + ("  V 3D" if mi.get("career") and not mi.get("view3d") else "") \
             + ("  ENTER skip replay" if mi.get("replay3d") else "") \
